@@ -352,7 +352,7 @@ export const roadmapApi = {
   deleteTemplate: (id: string) => apiClient.delete(`/roadmap-templates/${id}`),
   putStructure: (id: string, stages: StageInput[]) =>
     data<RoadmapTemplate>(apiClient.put(`/roadmap-templates/${id}/structure`, { stages })),
-  assign: (templateId: string, studentId: string, opts?: { mentor_id?: string; name?: string }) =>
+  assign: (templateId: string, studentId: string, opts?: { mentor_id?: string; name?: string; year?: number }) =>
     data<Roadmap>(apiClient.post(`/roadmap-templates/${templateId}/assign`, { student_id: studentId, ...opts })),
   startNotionImport: (body: NotionRoadmapImportRequest) =>
     data<NotionRoadmapImportJob>(apiClient.post('/roadmap-templates/import/notion', body)),

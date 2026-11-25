@@ -18,8 +18,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AppButton, EmptyState, SegmentedTabs } from '@/components/ui'
 import { QueryError } from '@/components/shared/QueryState'
+import { YearPicker, isValidYear } from '@/components/shared/YearPicker'
 
-export const StudentRoadmapSection: React.FC<{ studentId: string }> = ({ studentId }) => {
+export const StudentRoadmapSection: React.FC<{ studentId: string; intakeYear?: number | null }> = ({ studentId, intakeYear }) => {
   const { toast } = useToast()
   const inDetail = useStudentDetailMode()
   const { can } = useAuth()
@@ -58,9 +59,16 @@ export const StudentRoadmapSection: React.FC<{ studentId: string }> = ({ student
     enabled: canManageTemplates && (roadmaps.length === 0 || showAssignForm),
   })
   const [templateId, setTemplateId] = useState('')
+  // Год роадмапа: по умолчанию год набора ученика, без него — год шаблона.
+  const [year, setYear] = useState<number | null>(isValidYear(intakeYear) ? intakeYear : null)
+  const chooseTemplate = (id: string) => {
+    setTemplateId(id)
+    const tpl = templates.find((t) => t.id === id)
+    if (!isValidYear(year) && tpl) setYear(tpl.year)
+  }
 
   const assignMutation = useMutation({
-    mutationFn: () => roadmapApi.assign(templateId, studentId),
+    mutationFn: () => roadmapApi.assign(templateId, studentId, isValidYear(year) ? { year } : undefined),
     onSuccess: (rm) => {
       setRoadmaps((current) => [rm, ...current])
       setSelectedId(rm.id)
@@ -102,7 +110,7 @@ export const StudentRoadmapSection: React.FC<{ studentId: string }> = ({ student
         </p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={templateId} onValueChange={setTemplateId}>
+          <Select value={templateId} onValueChange={chooseTemplate}>
             <SelectTrigger className="h-10 w-full sm:w-80 border-p-line bg-p-panel2 text-p-text"><SelectValue placeholder="Выберите шаблон…" /></SelectTrigger>
             <SelectContent>
             {templates.map((t) => (
@@ -111,10 +119,14 @@ export const StudentRoadmapSection: React.FC<{ studentId: string }> = ({ student
               </SelectItem>
             ))}
           </SelectContent></Select>
+          <label className="flex items-center gap-2 text-sm text-p-muted">
+            Год поступления
+            <YearPicker value={year} onChange={setYear} className="w-28" triggerClassName="border-p-line bg-p-panel2 text-p-text" />
+          </label>
           <Button
             size="sm"
             className="h-9 px-4 text-xs"
-            disabled={!templateId || assignMutation.isPending}
+            disabled={!templateId || !isValidYear(year) || assignMutation.isPending}
             onClick={() => assignMutation.mutate()}
           >
             Назначить

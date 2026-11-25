@@ -38,6 +38,7 @@ import { toast } from '@/hooks/use-toast'
 import { getErrorMessage } from '@/lib/errorMessage'
 import { cn } from '@/lib/utils'
 import { PageHeader } from '@/components/ui'
+import { YearPicker, isValidYear } from '@/components/shared/YearPicker'
 
 const STEPS = [
   'Студент',
@@ -249,7 +250,7 @@ export const NewStudentPage: React.FC = () => {
 
   const validateStep = (): boolean => {
     if (step === 0) {
-      return studentForm.full_name.trim().length > 0 && studentForm.phone.trim().length > 0
+      return studentForm.full_name.trim().length > 0 && studentForm.phone.trim().length > 0 && isValidYear(studentForm.intake_year)
     }
     if (step === 1 && guardianForm.iin.trim()) {
       return /^\d{12}$/.test(guardianForm.iin.trim())
@@ -358,17 +359,10 @@ export const NewStudentPage: React.FC = () => {
               </div>
               <div>
                 <Label>Год поступления</Label>
-                <Select
-                  value={String(studentForm.intake_year)}
-                  onValueChange={(v) => setStudentForm({ ...studentForm, intake_year: parseInt(v) })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="2025">2025</SelectItem>
-                    <SelectItem value="2026">2026</SelectItem>
-                    <SelectItem value="2027">2027</SelectItem>
-                  </SelectContent>
-                </Select>
+                <YearPicker
+                  value={studentForm.intake_year || null}
+                  onChange={(y) => setStudentForm({ ...studentForm, intake_year: y ?? 0 })}
+                />
               </div>
               <div>
                 <Label>Специальность</Label>

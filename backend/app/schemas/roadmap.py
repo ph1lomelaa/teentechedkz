@@ -92,6 +92,9 @@ class AssignRequest(BaseModel):
     student_id: uuid.UUID
     mentor_id: uuid.UUID | None = None
     name: str | None = None  # override roadmap name
+    # Год поступления роадмапа; пусто — берём год шаблона. Шаблон 2027 можно
+    # назначить ученику на 2028, не копируя шаблон (25.11.2026).
+    year: int | None = Field(default=None, ge=2000, le=2200)
 
 
 # ---------- Template: output ----------

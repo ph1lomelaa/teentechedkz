@@ -1497,7 +1497,7 @@ export const StudentCardPage: React.FC = () => {
         {/* 0. Portal access (staff cockpit for the student's cabinet) */}
 
         {/* 0b. Roadmap control */}
-        {(can('roadmaps', 'view') || can('roadmaps', 'edit')) && <StudentRoadmapSection studentId={id!} />}
+        {(can('roadmaps', 'view') || can('roadmaps', 'edit')) && <StudentRoadmapSection studentId={id!} intakeYear={student.intake_year} />}
 
         {/* 0c. Meetings */}
         {can('meetings', 'manage') && <StudentMeetingsSection studentId={id!} />}

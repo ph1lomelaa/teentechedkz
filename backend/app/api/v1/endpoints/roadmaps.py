@@ -316,7 +316,7 @@ async def assign_template(template_id: uuid.UUID, body: AssignRequest, current_u
     roadmap = Roadmap(
         student_id=body.student_id, mentor_id=mentor_id, template_id=tpl.id,
         name=body.name or tpl.name, country_name=tpl.country_name,
-        degree=tpl.degree, year=tpl.year,
+        degree=tpl.degree, year=body.year or tpl.year,
     )
     db.add(roadmap)
     await db.flush()  # assign roadmap.id before creating children
