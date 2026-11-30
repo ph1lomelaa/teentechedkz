@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { AssistantDockProvider } from '@/components/assistant/AssistantDock'
 import { Link, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -30,6 +31,7 @@ import {
   CalendarDays,
   FileText,
   Mail,
+  Sparkles,
 } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWsEvent } from '@/lib/ws'
@@ -84,6 +86,10 @@ interface NavGroup {
   items: NavItem[]
 }
 
+// ИИ-ассистент: тот же экран, что в кабинете (/workspace/assistant). В CRM — для
+// админа, МЗК, академ-хеда и финансиста; ментору дубль не показывается.
+const ASSISTANT_ITEM: NavItem = { label: 'Ассистент', path: '/assistant', icon: <Sparkles className="w-4 h-4" />, permission: ['assistant', 'view'] }
+
 // Admin, mzk_manager and mentor all see the same CRM surface — the only
 // exceptions (Статистика, Настройки, and the import/sync actions living
 // inside individual pages) stay admin-only, appended below for admin alone.
@@ -91,6 +97,8 @@ const baseNavGroups: NavGroup[] = [
   {
     group: 'МОИ ДАННЫЕ',
     items: [
+      // Ассистент — первым пунктом меню (30.11.2026).
+      ASSISTANT_ITEM,
       { label: 'Обзор', path: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" />, permission: ['students', 'view'] },
       { label: 'Мои студенты', path: '/my-students', icon: <BookOpen className="w-4 h-4" />, permission: ['students', 'view'] },
     ],
@@ -155,6 +163,7 @@ const FINANCE_ROLE_GROUPS: NavGroup[] = [
   // «Вознаграждение менторам» и «Сводка по договорам» убраны из меню
   // бухгалтера 01.11.2026: сводка дублирует «Договоры» и «Платежи», выплаты
   // менторам бухгалтер не ведёт. Страницы остаются у админа и МЗК.
+  { group: 'ПОМОЩНИК', items: [ASSISTANT_ITEM] },
   { group: 'ФИНАНСЫ', items: FINANCE_ITEMS },
 ]
 
@@ -200,7 +209,7 @@ function staffOnlyItems(role: string): NavItem[] {
 // У админа и МЗК они остаются: CRM для них надмножество и основное место
 // работы (см. комментарий у роутов), выселять их в другую оболочку — обмен
 // одного неудобства на другое.
-const MENTOR_DUPLICATE_PATHS = new Set(['/status-inbox', '/complaints'])
+const MENTOR_DUPLICATE_PATHS = new Set(['/status-inbox', '/complaints', '/assistant'])
 
 // Экспортируется ради теста на дубли разделов: состав меню — это поведение,
 // и проверять его регуляркой по исходнику было бы слабее, чем вызовом.
@@ -490,7 +499,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </div>
         </header>
         {/* Content */}
-        <main ref={mainRef} className={cn('app-main relative flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-6', isFinance && 'fin bg-[var(--fin-bg)] md:p-8')}>
+        <main ref={mainRef} data-assistant-scope className={cn('app-main relative flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-6', isFinance && 'fin bg-[var(--fin-bg)] md:p-8')}>
           <div className={`mx-auto w-full ${['/students', '/students/distribution', '/dashboard'].includes(location.pathname) || isFinance ? 'max-w-[1440px]' : 'max-w-[1180px]'}`}>
             <React.Suspense
               fallback={(
@@ -500,7 +509,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 </div>
               )}
             >
-              {children}
+              <AssistantDockProvider pageTitle={breadcrumb || 'TeenTechEd'}>{children}</AssistantDockProvider>
             </React.Suspense>
           </div>
         </main>

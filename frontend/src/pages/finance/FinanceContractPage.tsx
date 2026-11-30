@@ -11,7 +11,7 @@ import { financeApi, financeKeys, type ReceivedPayment, type FinanceChange, type
 import {
   EmptyRow, FinBadge, FinButton, FinCard, FinMetrics, FinPageHeader, FinTable, FinTabs, ItemStatus, Td, Th, TotalRow,
 } from '@/components/finance/ui'
-import { AllocatePaymentDialog, AttachReceiptButton, PayDialog, PaymentEditDialog, ScheduleItemDialog, SchedulePlanDialog } from '@/components/finance/dialogs'
+import { AllocatePaymentDialog, AttachReceiptButton, PayDialog, PaymentEditDialog, RemainingDialog, ScheduleItemDialog, SchedulePlanDialog } from '@/components/finance/dialogs'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover'
 import { MoreHorizontal } from 'lucide-react'
 import { ContractDocument } from '@/components/finance/ContractDocument'
@@ -31,7 +31,8 @@ export function ChangeStatus({ change }: { change: FinanceChange }) {
 export function FinanceContractPage() {
   const { contractId } = useParams()
   const { can } = useAuth()
-  const { canEdit: canManage, viewOnly } = useFinanceMode()
+  const { canEdit: canManage, viewOnly, canMarkSeen: canEditRemaining } = useFinanceMode()
+  const [editingRemaining, setEditingRemaining] = useState(false)
   const queryClient = useQueryClient()
   const [allocating, setAllocating] = useState<ReceivedPayment | null>(null)
   const [tab, setTab] = useState<Tab>('schedule')
@@ -110,8 +111,13 @@ export function FinanceContractPage() {
         { label: 'Сумма договора', value: money(c.amount, c.currency) },
         { label: 'Оплачено', value: money(c.paid, c.currency), tone: 'ok', progress: amount > 0 ? (paid / amount) * 100 : 0,
           hint: viewOnly ? 'По Notion' : `Отмечено оплат в платформе: ${money(c.recorded_paid, c.currency)}` },
-        { label: 'Остаток', value: money(c.remaining, c.currency), hint: 'По Notion, его ведёт менеджер' },
+        { label: 'Остаток', value: money(c.remaining, c.currency), hint: <>
+          {c.remaining_date && c.remaining_date_by_finance ? `Оплатить до ${date(c.remaining_date)}` : 'Совпадает с Notion'}
+          {canEditRemaining && <button type="button" className="ml-2 font-semibold text-p-text underline underline-offset-2" onClick={() => setEditingRemaining(true)}>Изменить</button>}
+        </> },
       ]} />
+      {canEditRemaining && <RemainingDialog open={editingRemaining} contractId={c.contract_id} studentName={c.student_name}
+        remaining={c.remaining} dueDate={c.remaining_date_by_finance ? c.remaining_date ?? null : null} currency={c.currency} onClose={() => setEditingRemaining(false)} />}
       {notionMismatch && (
         <p className="-mt-2 mb-4 text-sm">В Notion остаток {money(c.remaining, c.currency)}, по оплатам {money(byPayments, c.currency)}.</p>
       )}

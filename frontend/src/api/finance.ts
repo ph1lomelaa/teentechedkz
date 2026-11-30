@@ -256,6 +256,8 @@ export type NextPaymentKind = 'overdue' | 'today' | 'planned' | 'not_planned' | 
 export interface OriginalDocument { kind: 'trustme' | 'scan'; id: string; label: string }
 
 export interface FinanceContractRow {
+  /** День действующего оффера ученика (16.11). */
+  offer_date?: string | null
   notion_url?: string | null
   trustme_count?: number
   acts_count?: number
@@ -299,6 +301,9 @@ export interface ContractsPage {
 }
 
 export interface FinanceContractDetail extends FinanceContractRow {
+  /** «Остаток клиента (дата)» и поставил ли её финансист (16.11). */
+  remaining_date?: string | null
+  remaining_date_by_finance?: boolean
   signed_date: string | null
   source: string
   synced_at: string | null
@@ -525,6 +530,8 @@ export const financeApi = {
     (await apiClient.post(`/finance/schedule/${id}/remind`)).data,
   acceptChange: async (id: string, moveSchedule = false): Promise<{ ok: boolean; moved_item_id: string | null }> =>
     (await apiClient.post(`/finance/changes/${id}/accept`, { move_schedule: moveSchedule })).data,
+  updateRemaining: async (contractId: string, data: { remaining?: string | null; due_date?: string | null }): Promise<{ ok: boolean; changed: string[]; notion: { state?: string; queued?: number } | null }> =>
+    (await apiClient.patch(`/finance/contracts/${contractId}/remaining`, data)).data,
   acceptChanges: async (ids: string[]): Promise<{ ok: boolean; accepted: number }> =>
     (await apiClient.post('/finance/changes/accept-many', { ids })).data,
   notionImportPreview: async (): Promise<{ count: number; total: string }> => (await apiClient.get('/finance/notion-import')).data,

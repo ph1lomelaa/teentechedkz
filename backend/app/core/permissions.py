@@ -461,6 +461,18 @@ RULES: tuple[Rule, ...] = (
          review="Константа _MANAGE_ROLES объявлена и не используется ни разу "
                 "— knowledge.py:25"),
 
+    # ---------------------------------------------------------------- ИИ-ассистент
+    # Объём ответа — права самого человека: инструменты ассистента проверяют те
+    # же правила (finance_desk, confidential_notes…) и скоуп «мои студенты».
+    # 30.11.2026: ментору пока не включаем — только управление и финансист.
+    Rule("assistant", _V, frozenset({UserRole.admin, UserRole.academic_head, UserRole.mzk_manager,
+                                     UserRole.finance_manager}),
+         extra_rules=(
+             "Каждый инструмент проверяет своё право реестра и скоуп студентов — services/assistant/registry.py:142",
+             "Выгрузка в Excel — роли из AI_ASSISTANT_EXPORT_ROLES — services/assistant/registry.py:192",
+             "Выключен флагом AI_ASSISTANT_ENABLED — api/v1/endpoints/assistant.py:45",
+         )),
+
     # ---------------------------------------------------------------- интеграции
     Rule("sync", _M, STAFF,
          extra_rules=("Запуск синхронизации вынесен в отдельное правило sync/create — sync.py:63",)),

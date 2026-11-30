@@ -89,6 +89,20 @@ async def run():
         assert waiting['next_payment']['kind'] == 'after_offer'
         rows = {r['student_name']: r for r in (await call('finance/contracts', params={'status': 'all', 'size': 2000}))['items']}
         assert not rows[f'Давний Оффер {s}']['waiting_offer'] and rows[f'Без Оффера {s}']['waiting_offer']
+        # Финансист меняет остаток и ставит дату (16.11): дата — настоящий срок, прошла — просрочка.
+        r = await client.patch(f'finance/contracts/{c[1].id}/remaining',
+                               json={'remaining': '250000', 'due_date': (date.today() - timedelta(days=3)).isoformat()})
+        assert r.status_code == 200, r.text
+        assert sorted(r.json()['changed']) == ['client_remaining', 'client_remaining_date']
+        card1 = await call(f'finance/contracts/{c[1].id}')
+        assert card1['remaining_date_by_finance'] is True and Decimal(card1['remaining']) == Decimal('250000')
+        assert card1['next_payment']['kind'] == 'overdue', card1['next_payment']
+        assert f'Без Оффера {s}' in {i['student_name'] for i in (await call('finance/today'))['overdue']}
+        rv = await call('finance/review', params={'status': 'new'})
+        assert not [x for x in rv['changes'] if x['student_name'] == f'Без Оффера {s}'], 'своя правка не в «Проверке»'
+        # Снять дату — срока снова нет.
+        r = await client.patch(f'finance/contracts/{c[1].id}/remaining', json={'due_date': None})
+        assert r.status_code == 200 and (await call(f'finance/contracts/{c[1].id}'))['remaining_date_by_finance'] is False
         student = await call(f'students/{st[0].id}')
         kinds = {a['kind'] for a in student.get('alerts', [])}
         assert 'payment_offer_received' in kinds and 'payment_overdue' not in kinds, kinds

@@ -139,8 +139,58 @@ class Settings(BaseSettings):
     # AI / transcription
     DEEPGRAM_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = "gpt-4o-mini"
+    # Конспекты, разбор Telegram и прочие ИИ-функции платформы. gpt-4o-mini отключают 14.01.2027.
+    OPENAI_MODEL: str = "gpt-6-luna"
+    OPENAI_REASONING: str = "low"
     ANTHROPIC_API_KEY: str = ""
+
+    # ИИ-ассистент платформы (план 30.11.2026). Выключен по умолчанию. В проде
+    # не включать до заключения юриста по закону РК о ПДн (docs/ASSISTANT_LEGAL.md).
+    AI_ASSISTANT_ENABLED: bool = False
+    # Модель полного режима (сложные вопросы, каскад). По умолчанию та же дешёвая Luna: бюджет ~$10/мес.
+    # План docs/PLAN_ASSISTANT_NANO_2026-11-30.md; модели выбрать по оценке (scripts/assistant_eval.py).
+    AI_ASSISTANT_MODEL: str = "gpt-6-luna"
+    # Дешёвая модель для простых вопросов (режим small). Пусто — всё идёт старшей моделью.
+    AI_ASSISTANT_SMALL_MODEL: str = "gpt-6-luna"
+    # Глубина рассуждений дешёвой модели (none|minimal|low|medium); пусто — по умолчанию модели.
+    AI_ASSISTANT_SMALL_REASONING: str = "low"
+    AI_ASSISTANT_SMALL_MAX_STEPS: int = 4
+    # Переотвечать старшей моделью при признаках неудачи дешёвой.
+    AI_ASSISTANT_CASCADE_ENABLED: bool = True
+    # Модель для map-шага сводок по чатам и встречам.
+    AI_ASSISTANT_DIGEST_MODEL: str = "gpt-6-luna"
+    AI_ASSISTANT_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    # Похожие примеры из библиотеки (assistant_examples) в промпте режима small.
+    AI_ASSISTANT_EXAMPLES_ENABLED: bool = True
+    # Векторный поиск по транскриптам, конспектам и Telegram (нужен pgvector).
+    AI_ASSISTANT_VECTOR_ENABLED: bool = False
+    AI_ASSISTANT_MAX_STEPS: int = 12
+    # Вопросов в час по ролям; роли без записи получают "default".
+    AI_ASSISTANT_RATE_LIMITS: dict[str, int] = {
+        "admin": 200, "academic_head": 200,
+        "mzk_manager": 100, "finance_manager": 100,
+        "mentor": 50, "default": 50,
+    }
+    AI_ASSISTANT_DAILY_TOKENS_PER_USER: int = 300_000
+    # 0 — без месячного потолка. При 80% — уведомление админу, при 100% — стоп для всех, кроме admin.
+    AI_ASSISTANT_MONTHLY_BUDGET_USD: float = 10.0
+    # Цены за 1M токенов (USD): {"model": {"in": .., "cached": .., "out": ..}}.
+    # Пусто — стоимость не считается и месячный бюджет не срабатывает.
+    AI_ASSISTANT_PRICES: dict[str, dict[str, float]] = {}
+    # Тексты Telegram-чатов доступны ассистенту только при включённом флаге.
+    AI_ASSISTANT_TELEGRAM_CONTENT_ENABLED: bool = False
+    # Кто может выгружать результаты в Excel/CSV.
+    AI_ASSISTANT_EXPORT_ROLES: list[str] = ["admin", "academic_head", "finance_manager"]
+    AI_ASSISTANT_EXPORTS_PER_DAY: int = 20
+    AI_ASSISTANT_EXPORT_TTL_MINUTES: int = 60
+    AI_ASSISTANT_EXPORT_MAX_ROWS: int = 50_000
+    # Действия с подтверждением (Этап 2).
+    AI_ASSISTANT_ACTIONS_ENABLED: bool = False
+    # Подключение под ролью tte_assistant_ro (только SELECT по схеме assistant).
+    # Пусто — run_sql и export_to_excel недоступны.
+    ASSISTANT_DATABASE_URL: str = ""
+    # Пароль роли tte_assistant_ro, миграция 149 ставит его при создании роли.
+    ASSISTANT_DB_PASSWORD: str = ""
 
     # Observability — Sentry. Пусто => выключено (в dev обычно и не нужно).
     SENTRY_DSN: str = ""

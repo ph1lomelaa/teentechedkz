@@ -17,19 +17,19 @@ def provider_chain() -> list[str]:
 
 
 async def _complete_openai(system: str, user_message: str, *, max_tokens: int = 2500) -> str:
+    """Responses API: модели gpt-6 (Luna) не принимают temperature/max_tokens Chat Completions.
+
+    max_output_tokens включает токены рассуждения, поэтому рассуждение держим низким.
+    """
     from openai import AsyncOpenAI  # type: ignore
 
     client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-    response = await client.chat.completions.create(
-        model=settings.OPENAI_MODEL,
-        messages=[
-            {"role": "system", "content": system},
-            {"role": "user", "content": user_message},
-        ],
-        temperature=0.1,
-        max_tokens=max_tokens,
-    )
-    return response.choices[0].message.content or ""
+    kwargs: dict = dict(model=settings.OPENAI_MODEL, instructions=system, input=user_message,
+                        store=False, max_output_tokens=max_tokens)
+    if settings.OPENAI_REASONING:
+        kwargs["reasoning"] = {"effort": settings.OPENAI_REASONING}
+    response = await client.responses.create(**kwargs)
+    return response.output_text or ""
 
 
 async def _complete_anthropic(system: str, user_message: str, *, max_tokens: int = 2500) -> str:

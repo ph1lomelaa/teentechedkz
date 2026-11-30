@@ -1409,10 +1409,13 @@ async def contracts(
     from app.services.act_coverage import financial_coverage
     covered = await financial_coverage(db, ids)
     originals = await _original_documents(db, [(c.id, s.id) for c, s, _ in rows], covered)
+    # Фильтр «Оффер» (16.11): день действующего оффера ученика, если он есть.
+    offer_day = await finance_desk.offer_days(db, {s.id for _, s, _ in rows})
     await db.commit()  # состав услуг старых договоров, посчитанный один раз
     return {
         "items": await finance_desk.attach_notion_urls(db, [
             {**_contract_row(c, s, mzk_name, money[c.id], today), "trustme_count": document_counts.get(c.id, 0),
+             "offer_date": offer_day[s.id].isoformat() if s.id in offer_day else None,
              "acts_count": act_counts.get(c.id, 0), **_coverage_brief(covered.get(c.id)),
              "originals": originals[c.id]} for c, s, mzk_name in rows]),
         "total": total, "page": page, "size": size,
@@ -1826,6 +1829,9 @@ async def contract_detail(contract_id: uuid.UUID, db: Db, current_user: CurrentU
         **_contract_row(c, student, mzk_name, money, today), **_coverage_brief(covered),
         "originals": originals[c.id],
         "phone": student.phone,
+        # Правка остатка финансистом (16.11): текущие значения и чья дата.
+        "remaining_date": c.client_remaining_date.isoformat() if c.client_remaining_date else None,
+        "remaining_date_by_finance": c.remaining_date_set_at is not None,
         "services": _services_block(c),
         "addenda": [{"id": str(d.id), "label": d.display_name or d.file_name} for d in (await db.execute(
             select(Document).where(Document.student_id == student.id, Document.doc_type == DocType.addendum_scan)
@@ -2016,6 +2022,61 @@ async def accept_change(event_id: uuid.UUID, db: Db, current_user: CurrentUser, 
 
 class AcceptManyIn(BaseModel):
     ids: list[uuid.UUID] = Field(default_factory=list, max_length=2000)
+
+
+class RemainingIn(BaseModel):
+    remaining: Decimal | None = Field(default=None, ge=0)
+    due_date: date | None = None
+
+
+@router.patch("/contracts/{contract_id}/remaining")
+async def update_remaining(contract_id: uuid.UUID, body: RemainingIn, db: Db, current_user: CurrentUser):
+    """Финансист меняет «Остаток клиента» и дату оплаты (решение 16.11.2026). Правка
+    уходит в Notion той же очередью, что и правки договора в карточке ученика, и
+    пишется в историю. Дата от финансиста — настоящий срок оплаты."""
+    from app.services import finance_desk
+    from app.services.notion_field_sync_runtime import CONTRACT_FIELD_ATTR
+    from app.services.notion_sync import enqueue_crm_field_edits
+
+    require_access(current_user, "finance_desk", Action.manage)
+    contract = (await db.execute(select(Contract).where(Contract.id == contract_id).with_for_update())).scalar_one_or_none()
+    if contract is None:
+        raise HTTPException(status_code=404, detail="Договор не найден")
+    student = await db.get(Student, contract.student_id)
+    sent = body.model_dump(exclude_unset=True)
+    if not sent:
+        raise HTTPException(status_code=422, detail="Нечего менять")
+    old = {key: getattr(contract, attr) for key, attr in CONTRACT_FIELD_ATTR.items()
+           if key in ("client_remaining", "client_remaining_date")}
+    if "remaining" in sent:
+        contract.client_remaining_amount = body.remaining
+    if "due_date" in sent:
+        contract.client_remaining_date = body.due_date
+        contract.remaining_date_set_at = datetime.now(timezone.utc) if body.due_date else None
+    changed = {}
+    for key, before in old.items():
+        attr = CONTRACT_FIELD_ATTR[key]
+        after = getattr(contract, attr)
+        if before != after:
+            changed[key] = before
+            await log_change(db, "contract", contract.id, attr, None if before is None else str(before),
+                             None if after is None else str(after), str(current_user.id), "finance")
+            event = await finance_desk.record_change(db, student=student, contract=contract, field=key, old=before,
+                                                     new=after, source="platform", actor=current_user)
+            if event is not None:
+                # Своя правка: в истории договора есть, в «Проверку», письмо и колокольчик не идёт.
+                now = datetime.now(timezone.utc)
+                event.status = FinanceChangeStatus.accepted
+                event.resolved_by = current_user.id
+                event.resolved_at = event.notified_at = event.emailed_at = now
+    await db.flush()
+    notion = None
+    if changed:
+        notion = await enqueue_crm_field_edits(db, student, changed, contract_id=contract.id)
+    await db.commit()
+    return {"ok": True, "changed": sorted(changed), "notion": notion,
+            "remaining": str(contract.client_remaining_amount) if contract.client_remaining_amount is not None else None,
+            "due_date": contract.client_remaining_date.isoformat() if contract.client_remaining_date else None}
 
 
 @router.post("/changes/accept-many")

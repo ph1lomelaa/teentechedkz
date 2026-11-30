@@ -63,6 +63,7 @@ const values = (row: FinanceContractRow, field: string): string[] => {
   if (field === 'Остаток') return row.remaining == null ? [] : [String(num(row.remaining))]
   if (field === 'Следующий платёж') return [nextKey(row)]
   if (field === 'График') return [row.next_payment.kind === 'not_planned' ? 'Графика нет' : row.schedule_mismatch ? 'Не совпадает с остатком' : 'Есть']
+  if (field === 'Оффер') return row.offer_date ? ['Оффер получен'] : row.waiting_offer ? ['Ждёт оффера'] : []
   if (field === 'Документ') return (row.originals ?? []).length ? ['Есть'] : ['Нет документа']
   if (field === 'Акты') return !row.services_total ? ['Услуг в договоре нет'] : (row.services_closed ?? 0) < row.services_total ? ['Нет акта'] : ['Все акты есть']
   return []
@@ -90,7 +91,7 @@ export function ContractsTable() {
       rowKey={r => r.contract_id}
       title={{ field: 'Ученик', text: r => r.student_name, onOpen: r => navigate(`/finance/contracts/${r.contract_id}`), notion: r => r.notion_url }}
       base={['№ договора', 'МЗК', 'Сумма', 'Оплачено', 'Остаток', 'Следующий платёж', 'Статус']}
-      extra={['Набор', 'Степень', 'График', 'Документ', 'Акты']}
+      extra={['Оффер', 'Набор', 'Степень', 'График', 'Документ', 'Акты']}
       numeric={['Сумма', 'Оплачено', 'Остаток', 'Набор']}
       dates={['Следующий платёж']}
       values={values}
@@ -120,7 +121,7 @@ export function ContractsTable() {
       ]}
       initialQuick={initialQuick}
       groupFields={['Статус', 'МЗК', 'Набор']}
-      filterFields={['МЗК', 'Статус', 'Набор', 'Степень', 'График']}
+      filterFields={['МЗК', 'Статус', 'Оффер', 'Набор', 'Степень', 'График']}
       defaultSort={{ field: 'Следующий платёж', direction: 'asc' }}
       searchText={r => [r.student_name, r.mzk_name ?? '', numberOf(r)]}
       initialSearch={params.get('q') ?? ''}

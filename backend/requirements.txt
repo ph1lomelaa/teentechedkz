@@ -28,8 +28,11 @@ xlsxwriter==3.2.0
 greenlet==3.0.3
 email-validator==2.1.1
 cryptography==42.0.5
-openai==1.57.4
+# 3.x: Responses API для ИИ-ассистента; chat.completions для старых вызовов сохранён.
+openai==3.60.0
 anthropic==0.45.2
+# Проверка SQL ассистента: только SELECT по схеме assistant.
+sqlglot==30.35.0
 sentry-sdk[fastapi]==2.19.2
 prometheus-fastapi-instrumentator==7.0.0
 # QR для Telegram-ссылок. Без [pil]: рисуем SVG, Pillow не нужен.

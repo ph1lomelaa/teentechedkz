@@ -48,6 +48,8 @@ class Contract(Base):
     english_paid: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
     client_remaining_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
     client_remaining_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # 16.11.2026: дату оплаты остатка поставил финансист — это настоящий срок (миграция 147).
+    remaining_date_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     mentor_total_owed: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
     # Колонки Notion «Сумм УП», «PAID УП», «Сумм Профориентация», «IELTS exam fee»,
     # «PAID (Mentors)» — вписываются на платформе и уходят в Notion (миграция 138).

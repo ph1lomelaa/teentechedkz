@@ -1,4 +1,5 @@
 import { ParticipationDetailPage } from './pages/ParticipationDetailPage'
+import { AssistantDockRoot } from '@/components/assistant/AssistantDock'
 import { StudentCardErrorBoundary } from '@/components/students/StudentCardErrorBoundary'
 import { reportClientRuntimeError } from '@/lib/clientRuntimeErrors'
 import React from 'react'
@@ -109,6 +110,7 @@ const WorkspaceCheckinsPage = lazyRoute(() => import('@/pages/workspace/Workspac
 const WorkspaceMeetingsPage = lazyRoute(() => import('@/pages/workspace/WorkspaceMeetingsPage').then((m) => ({ default: m.WorkspaceMeetingsPage })))
 const WorkspaceNotesPage = lazyRoute(() => import('@/pages/workspace/WorkspaceNotesPage').then((m) => ({ default: m.WorkspaceNotesPage })))
 const WorkspaceDocumentsPage = lazyRoute(() => import('@/pages/workspace/WorkspaceDocumentsPage').then((m) => ({ default: m.WorkspaceDocumentsPage })))
+const AssistantPage = lazyRoute(() => import('@/pages/AssistantPage').then((m) => ({ default: m.AssistantPage })))
 const WorkspaceChatPage = lazyRoute(() => import('@/pages/workspace/WorkspaceChatPage').then((m) => ({ default: m.WorkspaceChatPage })))
 const WorkspaceRoadmapPage = lazyRoute(() => import('@/pages/workspace/WorkspaceRoadmapPage').then((m) => ({ default: m.WorkspaceRoadmapPage })))
 const WorkspaceUniversitiesPage = lazyRoute(() => import('@/pages/workspace/WorkspaceUniversitiesPage').then((m) => ({ default: m.WorkspaceUniversitiesPage })))
@@ -908,6 +910,19 @@ function AppRoutes() {
       />
 
       <Route
+        path="/assistant"
+        element={
+          <ProtectedRoute permission={['assistant', 'view']}>
+            <AppLayout>
+              <React.Suspense fallback={<div className="p-6">Загрузка...</div>}>
+                <AssistantPage />
+              </React.Suspense>
+            </AppLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
         path="/knowledge-base"
         element={
           <ProtectedRoute permission={['knowledge', 'view']}>
@@ -1092,6 +1107,7 @@ function AppRoutes() {
       <Route path="/workspace/telegram" element={<Navigate to="/workspace/chat?channel=telegram" replace />} />
       <Route path="/workspace/notes" element={<WorkspaceRoute><WorkspaceNotesPage /></WorkspaceRoute>} />
       <Route path="/workspace/chat" element={<WorkspaceRoute><WorkspaceChatPage /></WorkspaceRoute>} />
+      <Route path="/workspace/assistant" element={<WorkspaceRoute permission={['assistant', 'view']}><AssistantPage /></WorkspaceRoute>} />
       <Route path="/workspace/universities" element={<WorkspaceRoute><WorkspaceUniversitiesPage /></WorkspaceRoute>} />
       <Route path="/workspace/universities/:id" element={<WorkspaceRoute><WorkspaceUniversityDetailPage /></WorkspaceRoute>} />
       <Route path="/workspace/countries" element={<WorkspaceRoute><WorkspaceCountriesPage /></WorkspaceRoute>} />
@@ -1142,10 +1158,12 @@ export default function App() {
         <BrowserRouter>
           <AuthProvider>
             <ImportJobsProvider>
+              <AssistantDockRoot>
               <AppErrorBoundary>
                 <AppRoutes />
                 <Toaster />
               </AppErrorBoundary>
+              </AssistantDockRoot>
             </ImportJobsProvider>
           </AuthProvider>
         </BrowserRouter>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { AssistantDockProvider } from '@/components/assistant/AssistantDock'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ScrollFadeNav } from '@/components/shared/ScrollFadeNav'
@@ -31,6 +32,7 @@ import {
   Sun,
   Users,
   X,
+  Sparkles,
 } from 'lucide-react'
 import { NotificationsBell } from '@/components/shared/NotificationsBell'
 import { ThemeToggle } from '@/components/shared/ThemeToggle'
@@ -120,6 +122,8 @@ function getNavGroups(
     {
       group: 'МОИ ДАННЫЕ',
       items: [
+        // Ассистент — первым пунктом меню (30.11.2026).
+        { label: 'Ассистент', path: '/workspace/assistant', icon: <Sparkles className="h-4 w-4" />, permission: ['assistant', 'view'] },
         { label: 'Мой день', path: '/workspace/my-day', icon: <Sun className="h-4 w-4" />, permission: ['workspace', 'view'] },
         { label: 'Главная', path: '/workspace', icon: <LayoutDashboard className="h-4 w-4" />, permission: ['workspace', 'view'] },
         { label: studentsNavLabel, path: '/workspace/students', icon: <Users className="h-4 w-4" />, permission: ['workspace', 'view'] },
@@ -421,7 +425,18 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
         )}
         </div>
 
-        <main id="workspace-main" tabIndex={-1} className="mx-auto w-full max-w-[1180px] min-w-0 flex-1 overflow-x-hidden px-3 py-5 sm:px-5 sm:py-6 md:px-8 md:py-7">
+        <main
+          id="workspace-main"
+          data-assistant-scope
+          tabIndex={-1}
+          className={cn(
+            'min-w-0 flex-1 overflow-x-hidden',
+            // Ассистент — полноэкранный чат: без ограничения ширины и отступов страницы.
+            location.pathname.startsWith('/workspace/assistant')
+              ? 'w-full'
+              : 'mx-auto w-full max-w-[1180px] px-3 py-5 sm:px-5 sm:py-6 md:px-8 md:py-7',
+          )}
+        >
           {/* Кто это и как выйти — уже в липкой полосе над контентом. Здесь
               остаётся только то, чего в одну строку не сказать: что именно
               происходит с правками в чужом кабинете. */}
@@ -440,7 +455,7 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
               </div>
             )}
           >
-            {children}
+            <AssistantDockProvider pageTitle={crumb}>{children}</AssistantDockProvider>
           </React.Suspense>
         </main>
       </div>

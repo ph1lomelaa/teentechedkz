@@ -1189,16 +1189,23 @@ async def load_notion_items(
             offer_day = today  # оффер был, день неизвестен — к оплате сейчас
         deadline = settings.FINANCE_OFFER_DEADLINE
         due = offer_day + timedelta(days=settings.FINANCE_AFTER_OFFER_DAYS) if offer_day and deadline else None
+        # 16.11: дату поставил финансист — это настоящий срок, с оффером или без.
+        by_finance = contract.remaining_date_set_at is not None and contract.client_remaining_date is not None
+        if by_finance:
+            due = contract.client_remaining_date
+        label = ("Остаток после оффера" if deadline else "Остаток, оффер получен") if offer_day else "Остаток, ждёт оффера"
         item = PaymentScheduleItem(
             id=contract.id, contract_id=contract.id, student_id=contract.student_id, kind=ScheduleKind.main,
-            label=("Остаток после оффера" if deadline else "Остаток, оффер получен") if offer_day else "Остаток, ждёт оффера",
+            label="Остаток, срок поставил финансист" if by_finance else label,
             amount=contract.client_remaining_amount, currency=contract.currency or "KZT",
-            due_date=due, after_offer=offer_day is None, note=None, created_at=contract.created_at,
+            due_date=due, after_offer=offer_day is None and not by_finance, note=None, created_at=contract.created_at,
         )
         if not all(_matches(item, cond) for cond in where or []):
             continue
         # Без срока (16.11): оффер есть — остаток ждём без даты и без просрочки; оффера нет — «ждёт оффера».
-        if offer_day is None:
+        if by_finance:
+            state = item_state(amount=item.amount, paid=Decimal("0"), due=due, today=today)
+        elif offer_day is None:
             state = ItemState.after_offer
         elif due is None:
             state = ItemState.upcoming

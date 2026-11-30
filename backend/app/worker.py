@@ -449,7 +449,81 @@ async def on_startup(ctx: dict) -> None:
     else:
         logger.info("Daily check-ins disabled")
 
+    if settings.AI_ASSISTANT_ENABLED:
+        tasks.append(asyncio.create_task(assistant_cleanup_loop()))
+        logger.info("Assistant cleanup loop started")
+        if settings.AI_ASSISTANT_SMALL_MODEL and settings.AI_ASSISTANT_EXAMPLES_ENABLED:
+            tasks.append(asyncio.create_task(assistant_examples_sync_once()))
+        if settings.AI_ASSISTANT_VECTOR_ENABLED:
+            tasks.append(asyncio.create_task(assistant_vector_loop()))
+            logger.info("Assistant vector index loop started")
+
     ctx["background_tasks"] = tasks
+
+
+async def assistant_digest_task(ctx: dict, job_id: str) -> None:
+    """ИИ-ассистент: большая сводка по Telegram-чатам (map-reduce) в фоне."""
+    import uuid as _uuid
+
+    from app.core.database import AsyncSessionLocal
+    from app.services.assistant.digest import run_job
+
+    async with AsyncSessionLocal() as db:
+        await run_job(db, _uuid.UUID(job_id))
+
+
+async def assistant_cleanup_loop() -> None:
+    """Каждые 10 минут: удалить файлы истёкших выгрузок и просроченные SQL-сессии ассистента."""
+    from sqlalchemy import text as _text
+
+    from app.core.database import AsyncSessionLocal
+    from app.services.assistant.export import cleanup_expired
+
+    while True:
+        try:
+            async with AsyncSessionLocal() as db:
+                removed = await cleanup_expired(db)
+                from app.services.assistant.attachments import cleanup_orphans
+
+                orphans = await cleanup_orphans(db)
+                if orphans:
+                    logger.info("Assistant: removed %s unsent attachments", orphans)
+                await db.execute(_text("DELETE FROM assistant_internal.sessions WHERE expires_at < now()"))
+                await db.commit()
+                if removed:
+                    logger.info("Assistant: removed %s expired exports", removed)
+        except Exception:
+            logger.exception("Assistant cleanup failed")
+        await asyncio.sleep(600)
+
+
+async def assistant_examples_sync_once() -> None:
+    """При старте воркера: встроенные примеры ассистента → assistant_examples (эмбеддинги новых)."""
+    from app.core.database import AsyncSessionLocal
+    from app.services.assistant.examples import sync
+
+    try:
+        async with AsyncSessionLocal() as db:
+            logger.info("Assistant examples sync: %s", await sync(db))
+    except Exception:
+        logger.exception("Assistant examples sync failed")
+
+
+async def assistant_vector_loop() -> None:
+    """Каждые 15 минут: проиндексировать новые транскрипты, конспекты и обновившиеся чаты (pgvector)."""
+    from app.core.database import AsyncSessionLocal
+    from app.services.assistant import vector
+
+    while True:
+        try:
+            async with AsyncSessionLocal() as db:
+                done = await vector.backfill(db)
+                stale = await vector.refresh_stale_telegram(db)
+                if done or stale:
+                    logger.info("Assistant vector index: %s, stale chats: %s", done, stale)
+        except Exception:
+            logger.exception("Assistant vector index failed")
+        await asyncio.sleep(900)
 
 
 async def on_shutdown(ctx: dict) -> None:
@@ -474,6 +548,8 @@ class WorkerSettings:
         func(import_drive_recording_task, timeout=2400),
         process_telegram_attachment_task,
         extract_telegram_insight_task,
+        # Сводка по десяткам чатов: map по каждому + reduce.
+        func(assistant_digest_task, timeout=1800),
     ]
     on_startup = on_startup
     on_shutdown = on_shutdown

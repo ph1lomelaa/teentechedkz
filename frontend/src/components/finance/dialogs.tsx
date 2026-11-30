@@ -588,3 +588,47 @@ export function SchedulePlanDialog({ open, contractId, total, onClose, onManual 
     </FinModal>
   )
 }
+
+/** «Изменить остаток» (16.11.2026): финансист меняет остаток и дату оплаты.
+ * Значения сохраняются в платформе и уходят в Notion («Остаток клиента» и дата). */
+export function RemainingDialog({ open, contractId, studentName, remaining, dueDate, currency, onClose }: {
+  open: boolean; contractId: string; studentName: string; remaining: string | null; dueDate: string | null; currency?: string; onClose: () => void
+}) {
+  const invalidate = useInvalidateFinance()
+  const [amount, setAmount] = useState('')
+  const [due, setDue] = useState('')
+  useEffect(() => {
+    if (!open) return
+    setAmount(remaining != null ? formatAmountInput(String(Math.round(num(remaining)))) : '')
+    setDue(dueDate ?? '')
+  }, [open, remaining, dueDate])
+  const parsed = amount.trim() ? parseAmountInput(amount) : null
+  const invalid = amount.trim() !== '' && (parsed == null || Number.isNaN(parsed) || parsed < 0)
+  const save = useMutation({
+    mutationFn: () => financeApi.updateRemaining(contractId, { remaining: parsed == null ? null : String(parsed), due_date: due || null }),
+    onSuccess: (res) => {
+      invalidate()
+      toast({ title: res.changed.length ? 'Остаток сохранён' : 'Ничего не изменилось',
+        description: res.changed.length ? (res.notion?.queued ? 'Изменение уходит в Notion.' : 'В Notion запишется при следующем обмене.') : undefined })
+      onClose()
+    },
+    onError: (err) => toast({ title: 'Не сохранено', description: getErrorMessage(err), variant: 'destructive' }),
+  })
+  return (
+    <FinModal open={open} onClose={onClose} title="Изменить остаток" context={studentName}
+      footer={<>
+        <FinButton onClick={onClose}>Отмена</FinButton>
+        <FinButton variant="primary" type="submit" form="fin-remaining" disabled={invalid || save.isPending}>{save.isPending ? 'Сохранение…' : 'Сохранить'}</FinButton>
+      </>}>
+      <form id="fin-remaining" className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!invalid && !save.isPending) save.mutate() }}>
+        <FinField label={`Остаток, ${currency === 'KZT' || !currency ? '₸' : currency}`} htmlFor="fin-r-amount" hint={invalid ? 'Введите сумму, 0 или больше' : undefined}>
+          <MoneyInput id="fin-r-amount" value={amount} onChange={setAmount} />
+        </FinField>
+        <FinField label="Дата оплаты" htmlFor="fin-r-due" hint="Пусто — срока нет">
+          <FinInput id="fin-r-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </FinField>
+        <p className="text-[13px] text-p-muted sm:col-span-2">Сохранится в платформе и уйдёт в Notion в «Остаток клиента» и его дату. Изменение попадёт в историю договора. Если клиент не оплатит к дате, он появится в просроченных.</p>
+      </form>
+    </FinModal>
+  )
+}

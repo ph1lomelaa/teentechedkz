@@ -40,6 +40,26 @@ async def _create_all() -> None:
         await conn.run_sync(Base.metadata.create_all)
 
 
+def assistant_schema_statements() -> list[str]:
+    """То же, что миграции 149–150: create_all не создаёт схемы, роли, views и pgvector."""
+    from app.core.config import settings
+    from app.services.assistant import vector, views
+
+    return [
+        *views.internal_statements(),
+        *views.role_statements(settings.ASSISTANT_DB_PASSWORD),
+        *views.refresh_statements(),
+        *views.INDEX_STATEMENTS,
+        *vector.STATEMENTS,
+    ]
+
+
+async def _create_assistant_schema() -> None:
+    async with engine.begin() as conn:
+        for stmt in assistant_schema_statements():
+            await conn.execute(text(stmt))
+
+
 def _alembic_head() -> str:
     cfg = _alembic_cfg()
     script = ScriptDirectory.from_config(cfg)
@@ -68,6 +88,7 @@ async def _bootstrap_async() -> None:
 
     if not has_students:
         await _create_all()
+        await _create_assistant_schema()
 
     head = _alembic_head()
     _stamp_head(head)

@@ -72,7 +72,7 @@ export const RESOURCE_GROUPS: ResourceGroup[] = [
     hint: 'Кто вообще попадает в систему и что видно в журнале',
     resources: [
       'users', 'access_requests', 'permissions', 'audit', 'agreements',
-      'integrations', 'sync', 'notion', 'export', 'portal', 'workspace',
+      'integrations', 'sync', 'notion', 'export', 'portal', 'workspace', 'assistant',
     ],
   },
 ]
@@ -153,6 +153,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
   export: 'Выгрузка в Excel',
   portal: 'Кабинет ученика',
   workspace: 'Кабинет сотрудника',
+  assistant: 'ИИ-ассистент',
 }
 
 /** Название для показа. Незнакомый ключ отдаём как есть — не прячем. */
