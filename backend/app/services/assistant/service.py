@@ -363,7 +363,7 @@ async def _run_tool(ctx: ToolContext, name: str, arguments: str, *, allowed: set
         res = await t.func(ctx, params)
         payload = res.payload()
         msg.tool_result_meta = {"total_rows": res.total_rows, "truncated": res.truncated,
-                                "shown_rows": len(res.rows), "note": res.note}
+                                "shown_rows": len(res.rows), "note": res.note, "explain": res.explain}
         msg.sql_text = res.sql
         msg.sources = res.sources
         msg.content = t.status_text
@@ -378,6 +378,13 @@ async def _run_tool(ctx: ToolContext, name: str, arguments: str, *, allowed: set
     except Exception as e:  # не роняем ход: модель объяснит пользователю
         logger.exception("assistant tool %s failed", name)
         await ctx.db.rollback()
+        # Откат «просрочивает» загруженные записи (пользователь, диалог, вопрос); в async их нельзя
+        # дочитать лениво — перечитываем явно, иначе ход падал MissingGreenlet вместо ответа об ошибке.
+        for obj in list(ctx.db.identity_map.values()):
+            try:
+                await ctx.db.refresh(obj)
+            except Exception:  # запись удалена или не сохранена — пропускаем
+                pass
         msg.tool_result_meta = {"error": "internal"}
         output = wrap_tool_data("error", {"error": f"Внутренняя ошибка инструмента ({type(e).__name__})"})
     if len(output) > MAX_TOOL_OUTPUT_CHARS:

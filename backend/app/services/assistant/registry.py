@@ -60,6 +60,8 @@ class ToolResult:
     # Готовый markdown для человека (таблица, число, ссылки) с настоящими именами.
     # Модели не отдаётся: сервер покажет его под ответом (этап C плана nano).
     display: str | None = None
+    # «Как посчитано» для человека: что и с какими фильтрами посчитано, без SQL и ключей.
+    explain: str | None = None
 
     def payload(self) -> dict:
         data: dict[str, Any] = {

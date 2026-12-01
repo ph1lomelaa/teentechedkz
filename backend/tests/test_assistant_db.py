@@ -235,7 +235,7 @@ async def _run(monkeypatch):
         assert "Нурланова" in done["content"] or "Ахметов" in done["content"], "метка восстановлена в ответе"
         detail = (await client.get(f"/api/v1/assistant/threads/{thread['id']}")).json()
         src = detail["messages"][-1]["sources"][0]
-        assert src["tool"] == "run_sql" and src["sql"] and src["truncated"] is True
+        assert src["tool"] == "run_sql" and src["exportable"] and "sql" not in src and "sql" not in src["args"] and src["truncated"] is True
 
         # 2. Инъекция в сообщении ученика: данные в маркерах, телефона нет, действий нет.
         script = Script([

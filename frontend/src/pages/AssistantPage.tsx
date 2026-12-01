@@ -13,7 +13,8 @@ import { useAssistantChat } from '@/components/assistant/useAssistantChat'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
 
-const SIDEBAR_KEY = 'assistant.sidebar'
+// v2: раньше список был открыт по умолчанию — старое сохранённое «open» не учитываем.
+const SIDEBAR_KEY = 'assistant.sidebar.v2'
 
 /** Высота «до низа окна» от верхнего края элемента — чат занимает весь экран под шапкой. */
 function useFillHeight<T extends HTMLElement>() {
@@ -91,7 +92,7 @@ function ThreadList({
   }, [threads, query])
   const groups = groupThreads(filtered)
   return (
-    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-ds-line bg-ds-panel/60">
+    <aside className="flex h-full w-[272px] shrink-0 flex-col border-r border-ds-line bg-ds-bg">
       <div className="flex items-center gap-1 px-3 pb-2 pt-3">
         <button
           type="button"
@@ -196,7 +197,8 @@ export function AssistantPage() {
   const { status, threads, thread, threadId, setThreadId, uploads, busy, messages, jobs, pending, live } = chat
   const { exporting, onExport } = useExport()
   const [dragging, setDragging] = useState(false)
-  const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR_KEY) !== 'closed')
+  // Список диалогов по умолчанию скрыт — открывается кнопкой слева вверху.
+  const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR_KEY) === 'open')
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const dragDepth = useRef(0)
   const { ref: fillRef, height } = useFillHeight<HTMLDivElement>()

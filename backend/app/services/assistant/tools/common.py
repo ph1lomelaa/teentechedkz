@@ -87,8 +87,20 @@ async def resolve_student(ctx: ToolContext, ref: str | None, *, required: bool =
     if len(name) < 2:
         raise ToolError("Слишком короткое имя для поиска ученика")
     query = select(Student).where(Student.full_name.ilike(f"%{name}%"))
-    query = apply_scope(query, Student.id, ctx.scope).order_by(Student.is_archived, Student.full_name).limit(6)
+    query = apply_scope(query, Student.id, ctx.scope).order_by(Student.is_archived, Student.full_name).limit(20)
     found = list((await ctx.db.execute(query)).scalars().all())
+    if not found:
+        # Падеж в вопросе: «с Оспановым», «у Нурлановой» — ищем по основам слов.
+        stems = [min(_word_forms(w), key=len) for w in _words(name)]
+        if stems:
+            query = select(Student).where(*(Student.full_name.ilike(f"%{st}%") for st in stems))
+            query = apply_scope(query, Student.id, ctx.scope).order_by(Student.is_archived, Student.full_name).limit(20)
+            found = list((await ctx.db.execute(query)).scalars().all())
+    if len(found) > 1:
+        # «Оспанов» не должен совпадать с «Оспанова»: точное слово (с учётом падежа) важнее подстроки.
+        exact = [st for st in found if _name_matches(name, st.full_name)]
+        if exact:
+            found = exact
     if not found:
         sim = func.similarity(Student.full_name, name)
         query = apply_scope(select(Student).where(sim > 0.3), Student.id, ctx.scope).order_by(sim.desc()).limit(6)
@@ -96,9 +108,41 @@ async def resolve_student(ctx: ToolContext, ref: str | None, *, required: bool =
     if not found:
         raise ToolError("Ученик с таким именем не найден среди доступных")
     if len(found) > 1:
-        labels = ", ".join(f"{ctx.pseudo.student(s.id, s.full_name)} ({s.intake_year})" for s in found)
-        raise ToolError(f"Под имя подходят несколько учеников: {labels}. Уточните, о ком речь (передайте метку).")
+        labels = ", ".join(f"{ctx.pseudo.student(s.id, s.full_name)} ({s.intake_year})" for s in found[:6])
+        more = f" и ещё {len(found) - 6}" if len(found) > 6 else ""
+        raise ToolError(f"Под имя подходят несколько учеников: {labels}{more}. Уточните, о ком речь (передайте метку).")
     return found[0]
+
+
+_CASE_ENDINGS = ("ыми", "ами", "ями", "ым", "им", "ом", "ем", "ой", "ей", "ою", "ую", "ах",
+                 "а", "я", "у", "ю", "е", "ы", "и")
+
+
+def _words(text: str) -> list[str]:
+    import re
+
+    return [w for w in re.findall(r"[\w-]+", text.lower().replace("ё", "е")) if len(w) >= 2]
+
+
+def _word_forms(word: str) -> set[str]:
+    """Слово и его основа без падежного окончания (не короче 3 букв)."""
+    forms = {word}
+    for end in _CASE_ENDINGS:
+        if word.endswith(end) and len(word) - len(end) >= 3:
+            forms.add(word[: -len(end)])
+    return forms
+
+
+def _name_matches(query: str, full_name: str) -> bool:
+    """Каждое слово запроса совпадает со словом ФИО целиком (с учётом падежа запроса)."""
+    name_words = set(_words(full_name))
+    # Женские формы ФИО в падежах: «Нурланова» → «Нурлановой», «Нурланову».
+    for w in list(name_words):
+        if w.endswith("а"):
+            name_words |= {w[:-1] + e for e in ("ой", "ою", "у", "ы", "е")}
+        elif w.endswith("я"):
+            name_words |= {w[:-1] + e for e in ("ей", "ю", "и", "е")}
+    return all(_word_forms(q) & name_words for q in _words(query))
 
 
 def student_ref(ctx: ToolContext, student: Student | None = None, *, student_id: Any = None, name: str | None = None) -> str | None:

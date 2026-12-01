@@ -23,7 +23,10 @@ export interface AssistantSource {
   tool: string
   label: string
   args: Record<string, unknown>
-  sql: string | null
+  /** По этому шагу можно выгрузить Excel (SQL в браузер не передаётся). */
+  exportable: boolean
+  /** «Как посчитано» простыми словами. */
+  explain?: string | null
   total_rows: number | null
   shown_rows: number | null
   truncated: boolean

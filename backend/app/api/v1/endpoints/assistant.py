@@ -101,9 +101,12 @@ async def create_thread(db: DB, current_user: CurrentUser):
 
 def _tool_out(m: AssistantMessage) -> dict:
     meta = m.tool_result_meta or {}
-    return {"id": str(m.id), "tool": m.tool_name, "label": m.content, "args": m.tool_args or {},
-            "sql": m.sql_text, "total_rows": meta.get("total_rows"), "shown_rows": meta.get("shown_rows"),
-            "truncated": bool(meta.get("truncated")), "error": meta.get("error"), "note": meta.get("note")}
+    # SQL в браузер не отдаём: «Как посчитано» — простыми словами (explain), запрос остаётся в аудите.
+    args = {k: v for k, v in (m.tool_args or {}).items() if k != "sql"}
+    return {"id": str(m.id), "tool": m.tool_name, "label": m.content, "args": args,
+            "exportable": bool(m.sql_text), "total_rows": meta.get("total_rows"), "shown_rows": meta.get("shown_rows"),
+            "truncated": bool(meta.get("truncated")), "error": meta.get("error"), "note": meta.get("note"),
+            "explain": meta.get("explain")}
 
 
 @router.get("/threads/{thread_id}")

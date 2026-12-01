@@ -125,6 +125,8 @@ def rows_table(rows: list[dict], columns: list[tuple[str, str]], *, total: int |
                 line.append(student_link(value, r.get("student_id")))
             elif key == "link" and value:
                 line.append(f"[открыть]({value})")
+            elif key.endswith("year") and isinstance(value, int):
+                line.append(str(value))  # «2027», а не «2 027»
             else:
                 line.append(fmt_value(value))
         body.append(line)

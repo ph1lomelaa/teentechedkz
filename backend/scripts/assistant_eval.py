@@ -74,6 +74,16 @@ def _configure(a) -> None:
     os.environ.setdefault("AI_ASSISTANT_PRICES", json.dumps(DEFAULT_PRICES))
 
 
+def _grant_mentor() -> None:
+    """С 30.11.2026 ментору ассистент закрыт по умолчанию; в оценке открываем, как через «Права доступа»,
+    чтобы проверять его скоуп («мои ученики», чужой ученик)."""
+    from app.core.permissions import Action, overrides, set_overrides
+    from app.models.user import UserRole
+
+    set_overrides({**overrides(), ("assistant", Action.view): frozenset(
+        {UserRole.admin, UserRole.academic_head, UserRole.mzk_manager, UserRole.finance_manager, UserRole.mentor})})
+
+
 def _numbers_in(text: str) -> set[str]:
     import re
 
@@ -168,6 +178,7 @@ async def _one(q: dict, users: dict) -> dict:
 async def main() -> None:
     a = _args()
     _configure(a)
+    _grant_mentor()
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from sqlalchemy import select
 

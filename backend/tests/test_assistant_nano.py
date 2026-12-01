@@ -374,3 +374,42 @@ def test_context_item_limits():
         ContextItem(kind="selection", text="x" * 5000)
     with pytest.raises(pydantic.ValidationError):
         ContextItem(kind="file", id="1")
+
+
+# --- Разбивка: «не указано» в конце, «Всего» и доли, итог для модели --------------------------
+
+def test_breakdown_display_total_share_and_unknown_last():
+    from datetime import date
+    from app.services.assistant import semantic
+    from app.services.assistant.tools.metrics import build_display, explain_text
+
+    m = semantic.metrics()["students"]
+    built = semantic.build_query(m, group_by=["country"], filters={"intake_year": 2027}, show="table", top_n=20,
+                                 resolved_ids={}, resolved_labels={}, today=date(2026, 11, 30))
+    assert "applications" in built.sql and "is_primary" in built.sql, "страна — как в платформе, по основной заявке"
+    rows = [{"country": None, "value": 97}, {"country": "Корея", "value": 50}, {"country": "Италия", "value": 37}]
+    text = build_display(built, rows, total=3, truncated=False, overall=184)
+    lines = [l for l in text.splitlines() if l.startswith("| ")]
+    assert lines[1].startswith("| Корея") and "не указано" in lines[3] and "**Всего**" in lines[4]
+    assert "27%" in lines[1] and "100%" in lines[4]
+    explain = explain_text(built)
+    assert "SELECT" not in explain and "Год поступления: 2027" in explain and "без архивных" in explain
+
+
+def test_country_names_are_normalized():
+    from app.services.assistant.semantic import canonical_country, country_sql
+
+    assert canonical_country("южная Корея ") == "Корея" and canonical_country("South Korea") == "Корея"
+    assert canonical_country("Пекин") == "Китай" and canonical_country("Бразилия") == "Бразилия"
+    sql = country_sql("pc.country")
+    assert "'south korea'" in sql and "THEN NULL" in sql
+
+
+def test_student_name_matching_prefers_exact_word():
+    from app.services.assistant.tools.common import _name_matches
+
+    assert _name_matches("Оспанов", "[ТЕСТ] Оспанов Ержан Талгатович")
+    assert not _name_matches("Оспанов", "[ТЕСТ] Фин Томирис Оспанова 34")
+    assert _name_matches("Оспановым", "Оспанов Ержан")  # творительный падеж
+    assert _name_matches("Нурлановой", "Айгерим Нурланова")
+    assert _name_matches("Айгерим", "Айгерим Нурланова")

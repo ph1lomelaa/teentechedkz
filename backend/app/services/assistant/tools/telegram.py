@@ -39,6 +39,17 @@ def _scope_condition(ctx: ToolContext):
     return TelegramChatSession.student_id.in_(ctx.scope)
 
 
+async def _register_staff(ctx: ToolContext, messages: list) -> None:
+    """Метки сотрудников-отправителей с именами: иначе в таблице для человека осталось бы «U1»."""
+    from app.models.user import User
+
+    ids = {m.sent_by_user_id for m in messages if getattr(m, "sent_by_user_id", None)}
+    if not ids:
+        return
+    for uid, name in (await ctx.db.execute(select(User.id, User.name).where(User.id.in_(ids)))).all():
+        ctx.pseudo.staff(uid, name)
+
+
 def _sender(ctx: ToolContext, m: TelegramMessage, student: Student | None) -> str:
     if m.sent_by_user_id:
         return "сотрудник " + (ctx.pseudo.staff(m.sent_by_user_id, None) or "")
@@ -90,6 +101,7 @@ async def get_last_messages(ctx: ToolContext, p: LastMessagesParams) -> ToolResu
         q = q.where(TelegramMessage.sent_by_user_id.isnot(None))
     total = (await ctx.db.execute(select(func.count()).select_from(q.subquery()))).scalar() or 0
     rows = (await ctx.db.execute(q.order_by(TelegramMessage.created_at.desc()).limit(clamp_limit(p.limit)))).all()
+    await _register_staff(ctx, [m for m, _ in rows])
     out = [_message_row(ctx, m, s, with_text=True) for m, s in rows]
     res = result(out, total, sources=[{"type": "telegram_message", "id": str(m.id)} for m, _ in rows])
     res.display = message_display(ctx, out, total)
@@ -128,6 +140,7 @@ async def search_telegram(ctx: ToolContext, p: SearchTelegramParams) -> ToolResu
         q = q.where(TelegramMessage.created_at >= start, TelegramMessage.created_at < end)
     total = (await ctx.db.execute(select(func.count()).select_from(q.subquery()))).scalar() or 0
     rows = (await ctx.db.execute(q.order_by(TelegramMessage.created_at.desc()).limit(clamp_limit(p.limit)))).all()
+    await _register_staff(ctx, [m for m, _ in rows])
     out = [_message_row(ctx, m, s, with_text=True) for m, s in rows]
     sources = [{"type": "telegram_message", "id": str(m.id)} for m, _ in rows]
     from app.services.assistant import vector

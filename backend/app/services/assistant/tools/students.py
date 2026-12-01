@@ -25,6 +25,9 @@ async def resolve_staff(ctx: ToolContext, ref: str | None) -> User | None:
     if not ref:
         return None
     text = str(ref).strip()
+    # «я», «мои ученики» — сам пользователь (модель передаёт это как значение фильтра).
+    if text.lower() in {"я", "меня", "мне", "мной", "мой", "мои", "моих", "me", "self", "current_user", "текущий пользователь"}:
+        return ctx.user
     entry = ctx.pseudo.entries.get(text)
     if entry and entry.get("kind") == "staff" and entry.get("id"):
         text = entry["id"]
@@ -59,14 +62,28 @@ async def search_students(ctx: ToolContext, p: SearchStudentsParams) -> ToolResu
     name = ctx.pseudo.restore(p.query).strip()
     if len(name) < 2:
         raise ToolError("Слишком короткий запрос")
+    from sqlalchemy import and_
+
+    from app.services.assistant.tools.common import _word_forms, _words
+
     sim = func.similarity(Student.full_name, name)
     cond = Student.full_name.ilike(f"%{name}%") | (sim > 0.3)
+    # Имя в падеже («чат Оспанова», «с Нурлановой») — ещё и по основам слов.
+    stems = [min(_word_forms(w), key=len) for w in _words(name)]
+    if stems:
+        cond = cond | and_(*(Student.full_name.ilike(f"%{st}%") for st in stems))
     base = select(Student).where(cond)
     if not p.include_archived:
         base = base.where(Student.is_archived == False)  # noqa: E712
     base = apply_scope(base, Student.id, ctx.scope)
     total = (await ctx.db.execute(select(func.count()).select_from(base.subquery()))).scalar() or 0
     students = list((await ctx.db.execute(base.order_by(sim.desc()).limit(clamp_limit(p.limit)))).scalars().all())
+    # Есть точные совпадения слов («Оспанов» = Оспанов Ержан, а не «Оспанова») — показываем только их.
+    from app.services.assistant.tools.common import _name_matches
+
+    exact = [st for st in students if _name_matches(name, st.full_name)]
+    if exact and len(exact) < len(students):
+        students, total = exact, len(exact)
     statuses = await _pipeline_statuses(ctx, [s.id for s in students])
     rows = [row(student=student_ref(ctx, s), student_id=s.id, intake_year=s.intake_year,
                 intake_season=s.intake_season, degree_level=s.degree_level, city=s.city,

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, Download, AlertTriangle } from 'lucide-react'
 import type { AssistantSource } from '@/api/assistant'
-import { cn } from '@/lib/utils'
 
 export const TOOL_LABELS: Record<string, string> = {
   query_metric: 'Метрика',
@@ -91,7 +90,7 @@ export function argsText(args: Record<string, unknown>, tool?: string): string {
     .join(' · ')
 }
 
-/** Свёрнутый блок «Как посчитано»: какие инструменты, с какими фильтрами, SQL. */
+/** Свёрнутый блок «Как посчитано»: что посчитано и с какими условиями — простыми словами, без SQL. */
 export function AnswerSources({
   sources,
   canExport,
@@ -105,7 +104,7 @@ export function AnswerSources({
 }) {
   const [open, setOpen] = useState(false)
   if (!sources.length) return null
-  const exportable = canExport ? sources.filter((s) => s.sql && !s.error) : []
+  const exportable = canExport ? sources.filter((s) => s.exportable && !s.error) : []
   return (
     <div className="mt-2 space-y-2">
       {exportable.length > 0 && (
@@ -141,7 +140,7 @@ export function AnswerSources({
                 <span className="font-semibold text-ds-ink">{TOOL_LABELS[s.tool] ?? s.tool}</span>
                 {s.total_rows !== null && s.total_rows !== undefined && (
                   <span className="text-ds-muted">
-                    {s.truncated && s.shown_rows !== null ? `показано ${s.shown_rows} из ${s.total_rows}` : `строк: ${s.total_rows}`}
+                    {s.truncated && s.shown_rows !== null ? `показано ${s.shown_rows} из ${s.total_rows}` : `записей: ${s.total_rows}`}
                   </span>
                 )}
                 {s.truncated && (
@@ -151,14 +150,14 @@ export function AnswerSources({
                 )}
                 {s.error && <span className="text-ds-danger">ошибка: {s.error}</span>}
               </div>
-              {typeof s.args?.purpose === 'string' && <div className="text-ds-muted">{s.args.purpose}</div>}
-              {argsText(s.args, s.tool) && <div className="text-ds-muted">{argsText(s.args, s.tool)}</div>}
-              {s.sql && (
-                <pre className={cn('overflow-x-auto whitespace-pre-wrap rounded-ctl bg-ds-bg p-2 font-mono text-[11px] text-ds-ink')}>
-                  {s.sql}
-                </pre>
+              {s.explain ? (
+                <div className="text-ds-muted">{s.explain}</div>
+              ) : (
+                <>
+                  {typeof s.args?.purpose === 'string' && <div className="text-ds-muted">{s.args.purpose}</div>}
+                  {argsText(s.args, s.tool) && <div className="text-ds-muted">{argsText(s.args, s.tool)}</div>}
+                </>
               )}
-              {s.note && <div className="text-ds-muted">{s.note}</div>}
             </li>
           ))}
         </ol>

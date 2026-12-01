@@ -143,6 +143,51 @@ SYNONYMS: dict[str, dict[str, str]] = {
 }
 
 
+# Страна в заявках пишется вручную и вразнобой («Корея», «южная корея», «south korea» — на проде
+# 30.11.2026 одна страна в 4 строках). Для разрезов и фильтров приводим к одному названию.
+COUNTRY_ALIASES: dict[str, tuple[str, ...]] = {
+    "Корея": ("корея", "южная корея", "республика корея", "south korea", "korea", "republic of korea", "кр"),
+    "Китай": ("китай", "кнр", "china", "пекин", "шанхай", "beijing"),
+    "Гонконг": ("гонконг", "hong kong", "hk"),
+    "США": ("сша", "usa", "us", "америка", "united states"),
+    "Великобритания": ("великобритания", "англия", "британия", "uk", "united kingdom", "england"),
+    "ОАЭ": ("оаэ", "uae", "дубай", "эмираты"),
+    "Италия": ("италия", "italy"),
+    "Германия": ("германия", "germany"),
+    "Япония": ("япония", "japan"),
+    "Австрия": ("австрия", "austria"),
+    "Венгрия": ("венгрия", "hungary"),
+    "Чехия": ("чехия", "czech republic", "czechia"),
+    "Малайзия": ("малайзия", "malaysia"),
+    "Канада": ("канада", "canada"),
+    "Польша": ("польша", "poland"),
+    "Франция": ("франция", "france"),
+    "Нидерланды": ("нидерланды", "голландия", "netherlands"),
+    "Испания": ("испания", "spain"),
+    "Сингапур": ("сингапур", "singapore"),
+    "Турция": ("турция", "turkey", "türkiye"),
+    "Казахстан": ("казахстан", "kazakhstan"),
+}
+
+
+def country_sql(column: str) -> str:
+    """Название страны в одном виде: синонимы → каноническое, остальное — с заглавной, без пробелов по краям."""
+    norm = f"lower(btrim({column}))"
+    whens = " ".join(f"WHEN {norm} IN ({', '.join(repr(a) for a in aliases)}) THEN {canon!r}"
+                     for canon, aliases in COUNTRY_ALIASES.items())
+    first_upper = f"upper(left(btrim({column}), 1)) || substr(btrim({column}), 2)"
+    return f"(CASE WHEN COALESCE(btrim({column}), '') = '' THEN NULL {whens} ELSE {first_upper} END)"
+
+
+def canonical_country(value: str) -> str:
+    """«южная корея» → «Корея» — для фильтра по стране (тот же словарь, что в country_sql)."""
+    low = value.strip().lower()
+    for canon, aliases in COUNTRY_ALIASES.items():
+        if low in aliases:
+            return canon
+    return value.strip()
+
+
 @lru_cache(maxsize=1)
 def metrics() -> dict[str, Metric]:
     closed_tasks = "('done', 'accepted', 'cancelled')"
@@ -156,6 +201,11 @@ def metrics() -> dict[str, Metric]:
         joins={
             "contract": "LEFT JOIN contracts c ON c.student_id = s.id",
             "roadmap": "LEFT JOIN roadmaps r ON r.student_id = s.id AND r.status = 'active'",
+            # Основная страна — как во всей платформе (services/student_countries.py): заявка с
+            # is_primary, иначе первая; одна страна на ученика, без задвоения.
+            "primary_country": "LEFT JOIN LATERAL (SELECT a.country FROM applications a WHERE a.student_id = s.id "
+                               "AND COALESCE(a.country, '') <> '' ORDER BY a.is_primary DESC NULLS LAST, a.id "
+                               "LIMIT 1) pc ON TRUE",
             "lead": "LEFT JOIN mentor_assignments ma ON ma.student_id = s.id AND ma.role = 'lead' AND ma.is_active",
             "lead_staff": "LEFT JOIN staff lm ON lm.id = ma.mentor_id",
             "mzk_staff": "LEFT JOIN staff mz ON mz.id = c.mzk_manager_id",
@@ -165,7 +215,8 @@ def metrics() -> dict[str, Metric]:
             Dimension("intake_season", "Сезон", "s.intake_season", values=_enum("students", "intake_season")),
             Dimension("degree_level", "Уровень", "s.degree_level", values=_enum("students", "degree_level")),
             Dimension("city", "Город", "s.city", match="ilike"),
-            Dimension("country", "Страна (роадмап)", "r.country_name", joins=("roadmap",), match="ilike"),
+            Dimension("country", "Страна", country_sql("pc.country"), joins=("primary_country",), match="ilike"),
+            Dimension("roadmap_country", "Страна роадмапа", "r.country_name", joins=("roadmap",), match="ilike"),
             Dimension("pipeline_status", "Статус договора", "c.pipeline_status", joins=("contract",),
                       values=_enum("contracts", "pipeline_status")),
             Dimension("lead_mentor", "Ведущий ментор", "ma.mentor_id", joins=("lead", "lead_staff"),
@@ -393,7 +444,7 @@ def metrics() -> dict[str, Metric]:
         time_column="a.deadline", time_title="дедлайн", time_kind="date",
         joins={"student": "LEFT JOIN students s ON s.id = a.student_id"},
         dimensions=(
-            Dimension("country", "Страна", "a.country", match="ilike"),
+            Dimension("country", "Страна", country_sql("a.country"), match="ilike"),
             Dimension("university", "Вуз", "a.university", match="ilike"),
             Dimension("submission_status", "Статус подачи", "a.submission_status",
                       values=_enum("applications", "submission_status")),
@@ -576,6 +627,8 @@ def build_query(metric: Metric, *, agg: str | None = None, group_by: list[str] |
             parts = []
             for v in values:
                 text = re.sub(r"[%_\\]", "", str(v)).strip()
+                if key == "country":
+                    text = canonical_country(text)
                 if not text:
                     continue
                 parts.append(f"{expr} ILIKE {lit('%' + text + '%')}")
@@ -594,7 +647,8 @@ def build_query(metric: Metric, *, agg: str | None = None, group_by: list[str] |
             norm = [normalize_value(dim, v) for v in values]
             where.append(f"{expr} IN ({', '.join(lit(v) for v in norm)})")
             if key not in injected:
-                filters_text.append(f"{dim.title}: {', '.join(norm)}")
+                from app.services.assistant.display import VALUE_LABELS
+                filters_text.append(f"{dim.title}: {', '.join(VALUE_LABELS.get(str(v), str(v)) for v in norm)}")
 
     start, end, label = resolve_period(period, date_from, date_to)
     if start or end:

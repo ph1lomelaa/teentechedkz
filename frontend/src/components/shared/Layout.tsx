@@ -300,6 +300,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   // У финансиста весь интерфейс — этот раздел; у остальных — только /finance*.
   const isFinance = user?.role === 'finance_manager' || location.pathname === '/finance' || location.pathname.startsWith('/finance/')
   const shellTheme = isFinance ? 'light' : theme
+  const isAssistant = location.pathname === '/assistant' || location.pathname.startsWith('/assistant/')
   // Правка денег (из Notion или в платформе) — страницы раздела обновляются
   // сразу, не дожидаясь минутного опроса.
   const queryClient = useQueryClient()
@@ -499,8 +500,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </div>
         </header>
         {/* Content */}
-        <main ref={mainRef} data-assistant-scope className={cn('app-main relative flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 md:p-6', isFinance && 'fin bg-[var(--fin-bg)] md:p-8')}>
-          <div className={`mx-auto w-full ${['/students', '/students/distribution', '/dashboard'].includes(location.pathname) || isFinance ? 'max-w-[1440px]' : 'max-w-[1180px]'}`}>
+        <main ref={mainRef} data-assistant-scope className={cn('app-main relative flex-1 overflow-x-hidden overflow-y-auto', isAssistant ? 'p-0' : 'p-3 sm:p-4 md:p-6', isFinance && 'fin bg-[var(--fin-bg)] md:p-8')}>
+          {/* Ассистент — полноэкранный чат: без отступов и ограничения ширины, один фон. */}
+          <div className={`mx-auto w-full ${isAssistant ? '' : ['/students', '/students/distribution', '/dashboard'].includes(location.pathname) || isFinance ? 'max-w-[1440px]' : 'max-w-[1180px]'}`}>
             <React.Suspense
               fallback={(
                 <div className="flex min-h-[50vh] items-center justify-center text-sm crm-muted">
