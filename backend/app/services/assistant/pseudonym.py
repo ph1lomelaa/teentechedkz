@@ -34,6 +34,56 @@ _STOP_WORDS = frozenset({
 _KIND_PREFIX = {"student": "S", "staff": "U", "person": "P", "query": "N"}
 
 
+_PATRONYMIC = re.compile(r"(?:вич|вна|ична|инична|ұлы|улы|қызы|кызы|оглы|кызы)$", re.IGNORECASE)
+
+
+def short_name(name: str) -> str:
+    """«Раимбекова Инара Дархановна» → «Раимбекова Инара»; «Жолдас Нұрай Бекболатқызы» → «Жолдас Нұрай»."""
+    words = name.split()
+    if len(words) >= 3 and _PATRONYMIC.search(words[-1]):
+        words = words[:-1]
+    return " ".join(words)
+
+
+# После этих слов имя — в родительном падеже: «у Инары», «нагрузку Инары», «ученики Инары», «задачи Инары».
+# («ученик S5» в единственном числе — приложение, имя в именительном; его не трогаем.)
+_GENITIVE_RE = re.compile(r"(\b(?:[Уу]|[Оо]т|[Дд]ля|[Бб]ез|[Дд]о|[Кк]роме|[Нн]агрузк[уаи]|[Уу]ченик(?:и|ов|ам)|"
+                          r"[Зз]адач[иа]?|[Пп]росрочк[иу]|[Вв]стреч[иу]?|[Кк]арточк[уаи]|[Кк]оманд[уаы])\s+)"
+                          r"\b([SUPN]\d{1,5})\b")
+_FEM_SURNAME = re.compile(r"(?:ова|ева|ёва|ина|ына|ская|цкая)$", re.IGNORECASE)
+_MASC_SURNAME = re.compile(r"(?:ов|ев|ёв|ин|ын|ский|цкий)$", re.IGNORECASE)
+
+
+def _gen_word(w: str, gender: str | None) -> str:
+    low = w.lower()
+    if _FEM_SURNAME.search(low):
+        return w[:-2] + "ой" if low.endswith(("ская", "цкая")) else w[:-1] + "ой"
+    if _MASC_SURNAME.search(low):
+        return w[:-2] + "ого" if low.endswith(("ский", "цкий")) else w + "а"
+    if low.endswith("а"):
+        return w[:-1] + ("и" if low[-2:-1] in "гкхжшщч" else "ы")
+    if low.endswith("я"):
+        return w[:-1] + "и"
+    if gender == "m" and low.endswith("й"):
+        return w[:-1] + "я"
+    if gender == "m" and low[-1] not in "аеёиоуыэюяь":
+        return w + "а"
+    return w  # женские имена на согласную (Айгерим, Асель) и неизвестный род — не склоняются
+
+
+def genitive(name: str) -> str:
+    """«Раимбекова Инара» → «Раимбековой Инары», «Оспанов Ержан» → «Оспанова Ержана».
+    Если в имени есть служебные части («[ТЕСТ]», цифры) или род не определить — как есть."""
+    words = name.split()
+    if not words or any(not w.isalpha() for w in words):
+        return name
+    gender = "f" if any(_FEM_SURNAME.search(w) for w in words) else (
+        "m" if any(_MASC_SURNAME.search(w) for w in words) else None)
+    if gender is None and len(words) > 1:
+        return name
+    return " ".join(_gen_word(w, gender) for w in words)
+
+
 def _norm(word: str) -> str:
     return word.lower().replace("ё", "е")
 
@@ -164,6 +214,26 @@ class Pseudonymizer:
             return entry["name"] if entry and entry.get("name") else m.group(0)
 
         return LABEL_RE.sub(repl, text)
+
+    def restore_text(self, text: str | None) -> str:
+        """Для текста ответа человеку: имена короче — без отчества («Раимбекова Инара», а не с «Дархановна»),
+        после «у/от/для/без/до/кроме» — в родительном падеже («у Раимбековой Инары»), если форму можно
+        надёжно определить. В аргументах инструментов и таблицах — полное ФИО (restore)."""
+        if not text:
+            return text or ""
+
+        def name_of(label: str) -> str | None:
+            entry = self.entries.get(label)
+            return short_name(entry["name"]) if entry and entry.get("name") else None
+
+        def gen(m: re.Match) -> str:
+            name = name_of(m.group(2))
+            return f"{m.group(1)}{genitive(name)}" if name else m.group(0)
+
+        text = _GENITIVE_RE.sub(gen, text)
+        # Метка без имени (участник чата без подписи, метка из сводки) — человеку пишем роль, а не «P2».
+        generic = {"S": "ученик", "U": "сотрудник", "P": "участник", "N": "человек"}
+        return LABEL_RE.sub(lambda m: name_of(m.group(0)) or generic[m.group(1)], text)
 
     def restore_args(self, value: Any) -> Any:
         """Аргументы инструмента: строки с метками → реальные значения."""

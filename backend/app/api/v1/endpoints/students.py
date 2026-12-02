@@ -34,7 +34,9 @@ from app.services import contract_finance
 from app.core.config import settings
 from app.services.student_work_status import load_work_statuses, resolve_work_status
 from app.services.people_facets import build_people_index
-from app.services.student_countries import primary_country_by_student
+from app.services.student_countries import (
+    application_country_expr, canonical_country, is_known_country, primary_country_by_student,
+)
 from app.services.task_sla import SLA_TRACKED_STATUSES
 from app.services.task_urgency import task_urgency
 from app.models.document import Document
@@ -277,11 +279,15 @@ async def student_facets(
     status_students = (await db.execute(select(Student.id).where(active))).scalars().all()
     work_statuses = await load_work_statuses(db, status_students)
     status_counts = Counter(item["pipeline_status"] for item in work_statuses.values())
+    # Страна в каноническом виде («южная корея», «Сеул» → «Корея»): иначе одна страна висит в
+    # фильтре несколькими пунктами, а счётчики не сходятся с результатом фильтра.
+    country = application_country_expr()
     countries_result = await db.execute(
-        select(Application.country, func.count(func.distinct(Application.student_id)))
+        select(country, func.count(func.distinct(Application.student_id)))
+        .select_from(Application)
         .join(Student, Student.id == Application.student_id)
         .where(active)
-        .group_by(Application.country)
+        .group_by(country)
         .order_by(func.count(func.distinct(Application.student_id)).desc())
     )
 
@@ -292,7 +298,11 @@ async def student_facets(
             ({"value": status, "count": count} for status, count in status_counts.items()),
             key=lambda x: -x["count"],
         ),
-        "countries": [{"value": co, "count": c} for co, c in countries_result.all() if co],
+        # Узнанные страны сначала, нераспознанные записи («пока не определились», ссылки) — в конце.
+        "countries": sorted(
+            ({"value": co, "count": c, "unknown": not is_known_country(co)} for co, c in countries_result.all() if co),
+            key=lambda x: (x["unknown"], -x["count"]),
+        ),
     }
 
 
@@ -735,8 +745,9 @@ async def list_students(
 
     selected_countries = csv(countries) or ([country] if country else [])
     if selected_countries:
-        by_country = select(Application.student_id).where(or_(
-            *(Application.country.ilike(f"%{value}%") for value in selected_countries)))
+        # Точное совпадение канонического названия — то же, что считает /facets.
+        wanted = {canonical_country(value) for value in selected_countries}
+        by_country = select(Application.student_id).where(application_country_expr().in_(wanted))
         if country_primary_only:
             by_country = by_country.where(Application.is_primary == True)  # noqa: E712
         query = query.where(Student.id.in_(by_country))
@@ -848,7 +859,8 @@ async def list_students(
         for sid, app_country, is_primary in app_result.all():
             if app_country:
                 countries_by_student.setdefault(sid, []).append(
-                    {"country": app_country, "is_primary": is_primary}
+                    # canonical — по нему фильтр и счётчики «Страны» (как /facets и серверный фильтр).
+                    {"country": app_country, "is_primary": is_primary, "canonical": canonical_country(app_country)}
                 )
                 distinct_country_names.add(app_country)
 

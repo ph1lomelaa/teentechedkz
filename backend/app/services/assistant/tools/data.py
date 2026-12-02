@@ -62,6 +62,14 @@ class RunSqlParams(BaseModel):
       RunSqlParams, available=sql_enabled, source="sql", status_text="Считаю по базе…")
 async def run_sql(ctx: ToolContext, p: RunSqlParams) -> ToolResult:
     sql = ctx.pseudo.restore(p.sql)
+    # View, пустые для роли по правам (финансы, аудит…), — сразу «нет доступа», иначе модель скажет «0».
+    from app.services.assistant.service import visible_views
+
+    hidden = sorted(v.name for v in VIEWS if re.search(rf"\b{v.name}\b", sql) and v.name not in
+                    visible_views(ctx.grants, ctx.user))
+    if hidden:
+        raise ToolError(f"У роли пользователя нет доступа к данным: {', '.join(hidden)}. Скажи об этом прямо, "
+                        "не называй это нулём.")
     columns, rows, total, truncated, checked = await sql_tool.execute(
         sql, user=ctx.user, grants=ctx.grants, scope=ctx.scope, max_rows=sql_tool.MAX_ROWS,
     )

@@ -14,7 +14,7 @@ export function matchesStudentCatalog(student: StudentListItem, filters: Catalog
     const selected = filters.statuses.includes(student.pipeline_status ?? 'no_status')
     if (filters.statusOperator === 'is_not' ? selected : !selected) return false
   }
-  const countries = student.countries?.filter(country => !filters.primaryOnly || country.is_primary).map(country => country.country) ?? (student.country ? [student.country] : [])
+  const countries = student.countries?.filter(country => !filters.primaryOnly || country.is_primary).map(country => country.canonical ?? country.country) ?? (student.country ? [student.country] : [])
   if (!hit('countries', countries)) return false
   if (!hit('services', student.services_summary?.items.map(item => item.service_type) ?? [])) return false
   const roles = omit === 'roles' ? [] : filters.roles

@@ -80,7 +80,8 @@ EXPECTED_ACCESS: dict[tuple[str, Action], tuple[str, ...]] = {
     ("finance_desk", Action.manage): ("admin", "finance_manager"),
     # review: ПДн родителей, включая ИИН, а имя функции обещало admin+МЗК
     ("guardians", Action.manage): ("admin", "mzk_manager", "academic_head", "mentor"),
-    ("assistant", Action.view): ("admin", "mzk_manager", "academic_head", "finance_manager"),
+    ("assistant", Action.view): ("admin", "mzk_manager", "mentor", "academic_head", "finance_manager"),
+    ("assistant", Action.manage): ("admin", "academic_head"),
     ("knowledge", Action.manage): ("admin",),
     ("knowledge", Action.view): ("admin", "mzk_manager", "academic_head", "mentor"),
     ("meetings", Action.manage): ("admin", "mzk_manager", "academic_head", "mentor"),

@@ -287,7 +287,9 @@ function AddFilterButton({ fields, onPick, plain }: { fields: string[]; onPick: 
         <Plus className="h-4 w-4" aria-hidden="true" />
         Фильтр
       </PopoverTrigger>
-      <PopoverContent>
+      {/* Фокус не возвращаем на «+ Фильтр»: иначе только что открытый поповер нового чипа
+          считает это уходом фокуса, закрывается, и пустой фильтр удаляется — поле «не добавлялось». */}
+      <PopoverContent onCloseAutoFocus={(event) => event.preventDefault()}>
         <FieldPicker fields={fields} placeholder={plain ? 'Выберите поле' : 'Поле Notion'} onPick={(field) => { setOpen(false); onPick(field) }} />
       </PopoverContent>
     </Popover>

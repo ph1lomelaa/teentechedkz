@@ -114,10 +114,12 @@ class Attempt:
     calls: int = 0
     max_error_streak: int = 0
     forced_answer: bool = False
+    errors: list[str] = field(default_factory=list)
     usage: llm.Usage = field(default_factory=llm.Usage)
 
 
 LABEL_RE = re.compile(r"\b[SUPN]\d+\b")
+NO_ACCESS_RE = re.compile(r"нет доступа|недоступн[аы]\s+(?:только|вашей)|нет прав", re.IGNORECASE)
 MIN_ANSWER_CHARS = 15
 
 
@@ -127,7 +129,7 @@ async def _agent_loop(ctx: ToolContext, *, model: str, mode: str, instructions: 
     attempt = Attempt(model=model, mode=mode)
     schemas = [t.schema(ctx.user, ctx.grants) for t in tools]
     allowed = {t.name for t in tools}
-    restorer = llm.DeltaRestorer(ctx.pseudo.restore)
+    restorer = llm.DeltaRestorer(ctx.pseudo.restore_text)
     parts: list[str] = []
     streak = 0
 
@@ -158,6 +160,7 @@ async def _agent_loop(ctx: ToolContext, *, model: str, mode: str, instructions: 
             meta = msg.tool_result_meta or {}
             attempt.truncated = attempt.truncated or bool(meta.get("truncated"))
             if meta.get("error"):
+                attempt.errors.append(str(meta.get("error"))[:200])
                 streak += 1
                 attempt.max_error_streak = max(attempt.max_error_streak, streak)
             else:
@@ -203,7 +206,11 @@ async def run_turn(db: AsyncSession, user: User, thread: AssistantThread, questi
     history = await _history(db, thread)
 
     known_names = await _known_names(db, scope)
-    masked_question = pseudo.pseudonymize_question(question, known_names)
+    from app.services.assistant import entities
+
+    # Кто упомянут в вопросе — сервер находит сам (с падежами) и даёт модели типизированные метки.
+    masked_question, recognized, mentions = await entities.resolve_question(db, user, scope, question, pseudo,
+                                                                            known_names)
     from app.services.assistant import attachments as att_service
     from app.services.assistant import context as ctx_service
 
@@ -213,7 +220,7 @@ async def run_turn(db: AsyncSession, user: User, thread: AssistantThread, questi
     has_selection = any(c["kind"] == "selection" for c in resolved)
 
     user_msg = AssistantMessage(id=uuid.uuid4(), thread_id=thread.id, role="user", content=question,
-                                model_content=masked_question + ctx_service.history_note(resolved, pseudo),
+                                model_content=masked_question + recognized + ctx_service.history_note(resolved, pseudo),
                                 tool_result_meta={"context": ctx_service.chips(resolved)} if resolved else None)
     db.add(user_msg)
     await db.flush()
@@ -228,6 +235,7 @@ async def run_turn(db: AsyncSession, user: User, thread: AssistantThread, questi
     await db.commit()
 
     ctx = ToolContext(db=db, user=user, scope=scope, pseudo=pseudo, grants=grants, thread_id=thread.id,
+                      wants_table=bool(re.search(r"таблиц", question, re.IGNORECASE)),
                       emit=emit, user_message_id=user_msg.id)
     all_tools = available_tools(user, grants)
     role = _role(user)
@@ -240,9 +248,14 @@ async def run_turn(db: AsyncSession, user: User, thread: AssistantThread, questi
         total.tokens_cached += usage.tokens_cached
         total.tokens_out += usage.tokens_out
 
-    user_input = await att_service.model_content(files, masked_question + context_text, pseudo, known_names)
+    # Подтверждённые поправки команды: про упомянутых людей и общие (v2, этап 5).
+    from app.services.assistant import memory
+
+    memory_text = memory.model_block(await memory.relevant(db, user, mentions), pseudo, known_names)
+    user_input = await att_service.model_content(files, masked_question + recognized + context_text + memory_text,
+                                                 pseudo, known_names)
     # Для маршрута — вопрос и метки контекста, без длинного выделенного текста.
-    route_text = masked_question + ctx_service.history_note(resolved, pseudo)
+    route_text = masked_question + recognized + ctx_service.history_note(resolved, pseudo)
     small_model = settings.AI_ASSISTANT_SMALL_MODEL
     similar: list[dict] = []
     if small_model and settings.AI_ASSISTANT_EXAMPLES_ENABLED:
@@ -255,15 +268,17 @@ async def run_turn(db: AsyncSession, user: User, thread: AssistantThread, questi
     if route.usage.tokens_in or route.usage.tokens_out:
         spend(small_model, route.usage)
 
+    # v2: набор инструментов не зависит от темы — модель всегда видит все общие инструменты.
+    tools_for_model = router.model_tools(all_tools)
     small_tools = []
     # С вложениями (фото, документы) — старшая модель: дешёвой тяжело с длинным текстом и картинками.
     if small_model and not route.full and not files and not has_selection:
-        names = route.tools or []
-        small_tools = [t for t in all_tools if t.name in names]
+        small_tools = tools_for_model
     mode = "small" if small_tools else "full"
 
     final: Attempt
     reason: str | None = None
+    retry_hint: str | None = None
     if mode == "small":
         instructions = prompts.small_prompt(
             topic_map=build_topic_map(route.topic, set(router.TOPICS[route.topic]["views"] or ()) & visible_views(grants, user)),
@@ -277,32 +292,52 @@ async def run_turn(db: AsyncSession, user: User, thread: AssistantThread, questi
         )
         spend(small_model, attempt.usage)
         reason = cascade_reason(attempt, route.topic, pseudo) if settings.AI_ASSISTANT_CASCADE_ENABLED else None
+        if not reason and settings.AI_ASSISTANT_CASCADE_ENABLED:
+            # Проверка по смыслу: «не нашёл», хотя сервер распознал человека; жаргон; «сколько» без числа.
+            from app.services.assistant import verify
+
+            issue = verify.check(question, pseudo.restore(attempt.text), mentions, pseudo,
+                                 has_display=bool(attempt.displays))
+            if issue:
+                reason, retry_hint = issue
         if reason:
             logger.info("assistant cascade: %s (topic=%s)", reason, route.topic)
             await emit({"type": "status", "text": "Уточняю ответ…"})
         else:
             final = attempt
-            for shown in attempt.displays:
-                await emit({"type": "display", "markdown": shown})
-            text = pseudo.restore(attempt.text)
+            text = pseudo.restore_text(attempt.text)
+            if not NO_ACCESS_RE.search(text):
+                for shown in attempt.displays:
+                    await emit({"type": "display", "markdown": shown})
             if text:
                 await emit({"type": "delta", "text": text})
     if mode == "full" or reason:
+        if retry_hint:
+            note = f"\n\n[Проверка ответа сервером: {retry_hint}]"
+            user_input = user_input + note if isinstance(user_input, str) else \
+                [*user_input, {"type": "input_text", "text": note}]
         instructions = prompts.system_prompt(
             platform_map=build_platform_map(visible_views(grants, user)), today=today_text, user_role=role,
             actions_enabled=settings.AI_ASSISTANT_ACTIONS_ENABLED,
         )
+        full_model = (settings.AI_ASSISTANT_FALLBACK_MODEL if reason and settings.AI_ASSISTANT_FALLBACK_MODEL
+                      else settings.AI_ASSISTANT_MODEL)
         final = await _agent_loop(
-            ctx, model=settings.AI_ASSISTANT_MODEL, mode="full", instructions=instructions,
-            items=[*history, {"role": "user", "content": user_input}], tools=all_tools,
+            ctx, model=full_model, mode="full", instructions=instructions,
+            items=[*history, {"role": "user", "content": user_input}], tools=tools_for_model,
             max_steps=settings.AI_ASSISTANT_MAX_STEPS, cache_key=f"assistant:{role}", live=True,
         )
-        spend(settings.AI_ASSISTANT_MODEL, final.usage)
+        spend(full_model, final.usage)
 
     raw_text = final.text
     if not raw_text and not final.displays:
         raw_text = "Не получилось сформулировать ответ. Попробуйте уточнить вопрос."
-    content = "\n\n".join(x for x in [pseudo.restore(raw_text), *final.displays] if x)
+    answer_text = pseudo.restore_text(raw_text)
+    displays = list(final.displays)
+    # «Нет доступа» — не показываем таблицы с соседними данными, которые модель успела посчитать.
+    if displays and NO_ACCESS_RE.search(answer_text):
+        displays = []
+    content = "\n\n".join(x for x in [answer_text, *displays] if x)
     model_content = "\n".join(x for x in [raw_text, *final.summaries] if x)
 
     cost = 0.0
@@ -361,6 +396,13 @@ async def _run_tool(ctx: ToolContext, name: str, arguments: str, *, allowed: set
         check_tool_access(t, ctx)
         params = t.params.model_validate(args)
         res = await t.func(ctx, params)
+        # Как в ChatGPT/Claude: короткие разбивки и списки — текстом, таблица — только для длинных.
+        if (res.display and "|---" in res.display and not res.truncated and not ctx.wants_table
+                and max(len(res.rows), res.total_rows or 0) < settings.AI_ASSISTANT_TABLE_MIN_ROWS):
+            res.display = None
+            res.extra["how_to_answer"] = ("Строк мало — таблицы под ответом не будет. Ответь как в чате: вывод одним "
+                                          "предложением, затем markdown-список, каждый пункт с новой строки "
+                                          "(«- **название** — число/суть»). Все строки из данных, ничего не пропускай.")
         payload = res.payload()
         msg.tool_result_meta = {"total_rows": res.total_rows, "truncated": res.truncated,
                                 "shown_rows": len(res.rows), "note": res.note, "explain": res.explain}

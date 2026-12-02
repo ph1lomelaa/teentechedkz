@@ -95,12 +95,13 @@ async def complete(*, model: str, instructions: str, text: str, max_output_token
     return (resp.output_text or "").strip(), usage
 
 
-async def classify(*, model: str, instructions: str, text: str, schema: dict, name: str = "route") -> tuple[dict, Usage]:
+async def classify(*, model: str, instructions: str, text: str, schema: dict, name: str = "route",
+                   max_output_tokens: int = 400) -> tuple[dict, Usage]:
     """Строгий JSON-ответ (Structured Outputs Responses API): text.format = json_schema, strict."""
     import json
 
     kwargs: dict[str, Any] = dict(
-        model=model, instructions=instructions, input=text, store=False, max_output_tokens=400,
+        model=model, instructions=instructions, input=text, store=False, max_output_tokens=max_output_tokens,
         text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
     )
     reasoning = reasoning_for(model)

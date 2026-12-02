@@ -5,6 +5,8 @@ export interface AssistantStatus {
   can_export: boolean
   telegram_content: boolean
   actions_enabled: boolean
+  /** Может разбирать поправки «как правильно» (админ, академ-хед). */
+  can_review?: boolean
   tools: string[]
   examples: string[]
 }
@@ -112,8 +114,22 @@ export type AssistantEvent =
 
 const data = <T>(p: Promise<{ data: T }>) => p.then((r) => r.data)
 
+/** Поправка «как правильно» из 👎: после подтверждения становится памятью ассистента. */
+export interface AssistantMemoryItem {
+  id: string
+  text: string
+  question: string | null
+  answer: string
+  status: 'proposed' | 'approved' | 'rejected'
+  scope: 'global' | 'user'
+  created_at: string | null
+  reviewed_at: string | null
+  people: number
+}
+
 export const assistantKeys = {
   status: ['assistant', 'status'] as const,
+  memory: (status: string) => ['assistant', 'memory', status] as const,
   threads: ['assistant', 'threads'] as const,
   thread: (id: string) => ['assistant', 'thread', id] as const,
   job: (id: string) => ['assistant', 'job', id] as const,
@@ -147,9 +163,13 @@ export const assistantApi = {
     data<AssistantContextItem[]>(apiClient.get('/assistant/context/search', { params: { q } })),
   contextStudent: (id: string) => data<AssistantContextItem>(apiClient.get(`/assistant/context/students/${id}`)),
   feedback: (messageId: string, good: boolean, comment?: string) =>
-    data<{ ok: boolean; candidate: boolean }>(
+    data<{ ok: boolean; candidate: boolean; correction?: boolean }>(
       apiClient.post(`/assistant/messages/${messageId}/feedback`, { good, comment }),
     ),
+  memory: (status: 'proposed' | 'approved' | 'rejected' = 'proposed') =>
+    data<{ items: AssistantMemoryItem[] }>(apiClient.get('/assistant/memory', { params: { status } })),
+  reviewMemory: (id: string, body: { approve: boolean; text?: string; scope?: 'global' | 'user' }) =>
+    data<AssistantMemoryItem>(apiClient.post(`/assistant/memory/${id}/review`, body)),
   createExport: (toolMessageId: string, format: 'xlsx' | 'csv' = 'xlsx') =>
     data<{ id: string; file_name: string; rows: number; note: string | null }>(
       apiClient.post('/assistant/exports', { tool_message_id: toolMessageId, format }),

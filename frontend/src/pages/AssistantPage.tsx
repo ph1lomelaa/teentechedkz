@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  BookOpen, CalendarDays, ImagePlus, ListChecks, Loader2, MessageCircle,
+  BookOpen, CalendarDays, ImagePlus, ListChecks, Loader2, MessageCircle, MessageSquareWarning,
   PanelLeftClose, PanelLeftOpen, Search, SquarePen, Trash2, Users, Wallet,
 } from 'lucide-react'
 import { assistantApi, assistantKeys, type AssistantThread } from '@/api/assistant'
 import { Avatar, ChatMessages, useExport } from '@/components/assistant/ChatThread'
 import { Composer } from '@/components/assistant/Composer'
+import { CorrectionsPanel } from '@/components/assistant/CorrectionsPanel'
 import { useSharedAssistantChat } from '@/components/assistant/AssistantDock'
 import { useAssistantChat } from '@/components/assistant/useAssistantChat'
 import { useAuth } from '@/contexts/AuthContext'
@@ -199,6 +200,15 @@ export function AssistantPage() {
   const [dragging, setDragging] = useState(false)
   // Список диалогов по умолчанию скрыт — открывается кнопкой слева вверху.
   const [sidebar, setSidebar] = useState(() => localStorage.getItem(SIDEBAR_KEY) === 'open')
+  const [corrections, setCorrections] = useState(false)
+  const canReview = !!status.data?.can_review
+  const pendingFixes = useQuery({
+    queryKey: assistantKeys.memory('proposed'),
+    queryFn: () => assistantApi.memory('proposed'),
+    enabled: canReview,
+    staleTime: 60_000,
+  })
+  const fixCount = pendingFixes.data?.items.length ?? 0
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const dragDepth = useRef(0)
   const { ref: fillRef, height } = useFillHeight<HTMLDivElement>()
@@ -342,7 +352,22 @@ export function AssistantPage() {
           <div className="ml-1 min-w-0 flex-1 truncate text-sm font-medium text-ds-ink">
             {empty ? 'ИИ-ассистент' : title}
           </div>
+          {canReview && (
+            <button
+              type="button"
+              onClick={() => setCorrections(true)}
+              className="relative flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm text-ds-muted hover:bg-ds-panel2 hover:text-ds-ink"
+              title="Поправки «как правильно» от команды"
+            >
+              <MessageSquareWarning className="h-[18px] w-[18px]" />
+              <span className="hidden sm:inline">Поправки</span>
+              {fixCount > 0 && (
+                <span className="rounded-full bg-ds-accent px-1.5 text-[11px] font-semibold text-black">{fixCount}</span>
+              )}
+            </button>
+          )}
         </header>
+        {corrections && <CorrectionsPanel onClose={() => setCorrections(false)} />}
 
         {empty ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-10">

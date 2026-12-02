@@ -101,6 +101,8 @@ export interface StudentListItem {
   countries?: Array<{
     country: string
     is_primary: boolean
+    /** Страна в одном написании («южная корея» → «Корея») — по ней фильтр «Страна». */
+    canonical?: string
     flag_emoji?: string
     flag_url?: string
   }>

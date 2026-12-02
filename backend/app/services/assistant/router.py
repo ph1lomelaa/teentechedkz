@@ -50,6 +50,22 @@ TOPICS: dict[str, dict] = {
     "complex": {"title": "сложный или смешанный вопрос", "tools": None, "views": None},
 }
 
+# Ассистент v2: модель всегда видит один и тот же набор (без «ворот» по темам). Узкие инструменты,
+# которые покрываются общими (поиск ученика, профиль, заявки, список сотрудников, нагрузка…),
+# остаются в реестре для get_record/search_text, но модели не отдаются. Тема нужна только для
+# подбора примеров и подсказок.
+MODEL_TOOLS: tuple[str, ...] = (
+    "find", "get_record", "query_metric", "describe_data", "run_sql", "search_text", "export_to_excel",
+    "get_last_messages", "unanswered_chats", "telegram_digest", "get_note", "list_meetings",
+    "overdue_tasks", "tasks_pending_review", "contract_summary", "debts_overview",
+    "get_confidential_notes", "read_attachment",
+)
+
+
+def model_tools(all_tools: list) -> list:
+    return [t for t in all_tools if t.name in MODEL_TOOLS or t.kind == "action"]
+
+
 # Основа слова → тема. Ищется в нижнем регистре как подстрока.
 KEYWORDS: dict[str, tuple[str, ...]] = {
     "telegram": ("написал", " пишет", " писал", " чат", "чатах", "телеграм", "telegram", "сообщени", "ответил",

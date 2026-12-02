@@ -157,6 +157,10 @@ class Settings(BaseSettings):
     AI_ASSISTANT_SMALL_MAX_STEPS: int = 4
     # Переотвечать старшей моделью при признаках неудачи дешёвой.
     AI_ASSISTANT_CASCADE_ENABLED: bool = True
+    # Модель повторной попытки, когда проверка ответа нашла проблему (v2, этап 4). Пусто — AI_ASSISTANT_MODEL.
+    AI_ASSISTANT_FALLBACK_MODEL: str = ""
+    # Таблица под ответом — только когда строк не меньше этого числа; короче — обычный текст и список, как в чате.
+    AI_ASSISTANT_TABLE_MIN_ROWS: int = 6
     # Модель для map-шага сводок по чатам и встречам.
     AI_ASSISTANT_DIGEST_MODEL: str = "gpt-6-luna"
     AI_ASSISTANT_EMBEDDING_MODEL: str = "text-embedding-3-small"

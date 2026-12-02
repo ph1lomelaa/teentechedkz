@@ -45,6 +45,8 @@ export interface StudentsQueryParams {
 export interface FacetOption {
   value: string
   count: number
+  /** Страна: значение не распознано как страна («пока не определились», ссылка). */
+  unknown?: boolean
 }
 
 export interface PeopleFacetOption {

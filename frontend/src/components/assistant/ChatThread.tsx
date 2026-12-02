@@ -168,17 +168,27 @@ function ActionButton({ label, active, onClick, children }: {
 function AnswerActions({ message, threadId }: { message: AssistantMessage; threadId: string }) {
   const qc = useQueryClient()
   const [copied, setCopied] = useState(false)
+  const [fixOpen, setFixOpen] = useState(false)
+  const [fix, setFix] = useState('')
   const rate = useMutation({
-    mutationFn: (good: boolean) => assistantApi.feedback(message.id, good),
+    mutationFn: ({ good, comment }: { good: boolean; comment?: string }) =>
+      assistantApi.feedback(message.id, good, comment),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: assistantKeys.thread(threadId) })
-      if (res.candidate) toast({ title: 'Спасибо! Ответ поможет ассистенту отвечать точнее.' })
+      if (res.correction) {
+        qc.invalidateQueries({ queryKey: ['assistant', 'memory'] })
+        setFixOpen(false)
+        setFix('')
+        toast({ title: 'Спасибо! Поправку проверит руководитель — потом ассистент будет её учитывать.' })
+      } else if (res.candidate) toast({ title: 'Спасибо! Ответ поможет ассистенту отвечать точнее.' })
     },
     onError: () => toast({ title: 'Не удалось сохранить оценку', variant: 'destructive' }),
   })
   const current = message.feedback?.good
+  const sentFix = current === false && !!message.feedback?.comment
   return (
-    <div className="-ml-1.5 mt-1 flex items-center gap-0.5">
+    <div className="mt-1">
+    <div className="-ml-1.5 flex items-center gap-0.5">
       <ActionButton
         label={copied ? 'Скопировано' : 'Копировать'}
         onClick={() => {
@@ -189,12 +199,59 @@ function AnswerActions({ message, threadId }: { message: AssistantMessage; threa
       >
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
       </ActionButton>
-      <ActionButton label="Хороший ответ" active={current === true} onClick={() => rate.mutate(true)}>
+      <ActionButton label="Хороший ответ" active={current === true} onClick={() => rate.mutate({ good: true })}>
         <ThumbsUp className="h-4 w-4" />
       </ActionButton>
-      <ActionButton label="Плохой ответ" active={current === false} onClick={() => rate.mutate(false)}>
+      <ActionButton
+        label="Плохой ответ"
+        active={current === false}
+        onClick={() => {
+          rate.mutate({ good: false })
+          setFixOpen(true)
+        }}
+      >
         <ThumbsDown className="h-4 w-4" />
       </ActionButton>
+      {sentFix && !fixOpen && <span className="ml-1 text-xs text-ds-muted2">Поправка отправлена на проверку</span>}
+    </div>
+    {fixOpen && (
+      <form
+        className="mt-2 max-w-xl rounded-xl border border-ds-line bg-ds-panel p-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (fix.trim().length >= 3) rate.mutate({ good: false, comment: fix.trim() })
+        }}
+      >
+        <label htmlFor={`fix-${message.id}`} className="text-sm font-medium text-ds-ink">
+          Как правильно?
+        </label>
+        <textarea
+          id={`fix-${message.id}`}
+          value={fix}
+          onChange={(e) => setFix(e.target.value)}
+          rows={2}
+          maxLength={1000}
+          placeholder="Например: Инара — это ментор Раимбекова Инара; страну берём из основной заявки"
+          className="mt-1.5 w-full resize-y rounded-lg border border-ds-line bg-ds-bg px-3 py-2 text-sm text-ds-ink outline-none focus:border-ds-accent"
+        />
+        <div className="mt-2 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            className="rounded-lg px-3 py-1.5 text-sm text-ds-muted hover:text-ds-ink"
+            onClick={() => setFixOpen(false)}
+          >
+            Не сейчас
+          </button>
+          <button
+            type="submit"
+            disabled={fix.trim().length < 3 || rate.isPending}
+            className="rounded-lg bg-ds-accent px-3 py-1.5 text-sm font-medium text-black disabled:opacity-50"
+          >
+            Отправить
+          </button>
+        </div>
+      </form>
+    )}
     </div>
   )
 }

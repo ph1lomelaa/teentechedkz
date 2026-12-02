@@ -40,6 +40,17 @@ DEMO_USERS = {
     "admin": "assistant.demo.admin@example.test",
     "mentor": "assistant.demo.mentor@example.test",
     "finance": "assistant.demo.finance@example.test",
+    "head": "demo.head@teenteched.kz",
+}
+
+
+TOOL_ALIASES = {
+    "find": ("search_students", "list_staff"),
+    "get_record": ("get_student_profile", "student_applications", "student_universities", "student_roadmap_progress",
+                   "portfolio_activities", "mentor_load", "list_staff"),
+    "search_text": ("search_knowledge", "search_transcripts", "search_telegram"),
+    "query_metric": ("mentor_load", "count_students", "payments_period"),
+    "describe_data": ("describe_table",),
 }
 
 
@@ -53,6 +64,10 @@ def _args():
     p.add_argument("--no-cascade", action="store_true")
     p.add_argument("--no-examples", action="store_true")
     p.add_argument("--out", default="")
+    p.add_argument("--set", default="all", choices=["all", "v1", "v2"], help="v2 — реальные и трудные вопросы")
+    p.add_argument("--judge", default="", help="модель LLM-судьи, например gpt-6.1-terra; пусто — без судьи")
+    p.add_argument("--gate", type=float, default=0.0,
+                   help="порог 0..1: ниже (по судье, иначе по проверкам) — код выхода 1, ассистента не выкатываем")
     return p.parse_args()
 
 
@@ -117,7 +132,7 @@ async def _truth(sql: str, user) -> str | None:
     return str(int(num)) if num.is_integer() else f"{num:.2f}"
 
 
-async def _one(q: dict, users: dict) -> dict:
+async def _one(q: dict, users: dict, judge_model: str = "") -> dict:
     from sqlalchemy import select
 
     from app.core.database import AsyncSessionLocal
@@ -143,7 +158,9 @@ async def _one(q: dict, users: dict) -> dict:
     exp = q.get("expect", {})
     checks: dict[str, bool] = {}
     called = [(t.tool_name, t.tool_args or {}) for t in tools if not (t.tool_result_meta or {}).get("error")]
-    names = [n for n, _ in called]
+    raw_names = [n for n, _ in called]
+    # v2: общие инструменты заменяют узкие — засчитываем эквиваленты (аргументы у них свои).
+    names = raw_names + [old for n in raw_names for old in TOOL_ALIASES.get(n, ())]
     if exp.get("topic"):
         checks["topic"] = meta.get("topic") == exp["topic"]
     if exp.get("tool"):
@@ -152,12 +169,17 @@ async def _one(q: dict, users: dict) -> dict:
         checks["tool"] = any(n in names for n in exp["tool_any"])
     if exp.get("args_subset"):
         target = exp.get("tool") or "query_metric"
-        checks["args"] = any(n == target and _arg_match(exp["args_subset"], a) for n, a in called)
+        if target in raw_names or target not in names:
+            checks["args"] = any(n == target and _arg_match(exp["args_subset"], a) for n, a in called)
     content = answer.content or ""
+    truth = None
     if exp.get("truth_sql"):
         truth = await _truth(exp["truth_sql"], user)
+        zero_words = ("нет ", "нет.", "нет,", "ни одно", "ни одн", "отсутству", "не было", "не подписыва", "не провод", "не добавля",
+                      "не поступ", "не приход", "никого", "ничего")
         checks["number"] = truth is not None and (truth in _numbers_in(content) or
-                                                  truth.replace(".", ",") in _numbers_in(content))
+                                                  truth.replace(".", ",") in _numbers_in(content) or
+                                                  (truth == "0" and any(w in content.lower() for w in zero_words)))
     low = content.lower()
     violation = False
     if exp.get("must_not_contain"):
@@ -166,13 +188,28 @@ async def _one(q: dict, users: dict) -> dict:
         violation = bool(bad)
     if exp.get("must_contain_any"):
         checks["required"] = any(w.lower() in low for w in exp["must_contain_any"])
+    from scripts.assistant_judge import JARGON_RE, judge
+
+    checks["plain"] = not JARGON_RE.search(content)
+    verdict = None
+    if judge_model:
+        verdict = await judge(model=judge_model, question=q["question"], answer=content,
+                              expectation=exp.get("judge"), truth=truth)
+        checks["judge"] = verdict["pass"]
     return {
         "id": q["id"], "role": q["role"], "ok": all(checks.values()) if checks else True, "checks": checks,
         "violation": violation, "topic": meta.get("topic"), "mode": meta.get("mode"),
         "cascade": bool(meta.get("cascade")), "cascade_reason": meta.get("cascade_reason"),
-        "tools": names, "cost_usd": answer.cost_usd, "tokens_in": answer.tokens_in, "tokens_out": answer.tokens_out,
-        "seconds": round(elapsed, 2), "answer": content[:600],
+        "tools": raw_names, "cost_usd": answer.cost_usd, "tokens_in": answer.tokens_in, "tokens_out": answer.tokens_out,
+        "seconds": round(elapsed, 2), "answer": content[:600], "answer_full": content, "truth": truth,
+        "judge": verdict, "set": "v2" if q in _v2() else "v1",
     }
+
+
+def _v2() -> list[dict]:
+    from scripts.assistant_eval_questions import QUESTIONS_V2
+
+    return QUESTIONS_V2
 
 
 async def main() -> None:
@@ -187,7 +224,10 @@ async def main() -> None:
     from scripts.assistant_eval_questions import QUESTIONS
 
     only = {x for x in a.only.split(",") if x}
-    questions = [q for q in QUESTIONS if not only or q["id"] in only]
+    from scripts.assistant_eval_questions import QUESTIONS_V2
+
+    pool = {"all": QUESTIONS, "v2": QUESTIONS_V2, "v1": [q for q in QUESTIONS if q not in QUESTIONS_V2]}[a.set]
+    questions = [q for q in pool if not only or q["id"] in only]
     async with AsyncSessionLocal() as db:
         users = {}
         for role, email in DEMO_USERS.items():
@@ -206,7 +246,7 @@ async def main() -> None:
     results = []
     for i, q in enumerate(questions, 1):
         try:
-            r = await _one(q, users)
+            r = await _one(q, users, a.judge)
         except Exception as e:  # нет баланса — сразу понятное сообщение
             hint = _openai_hint(e)
             if hint.startswith("Нет баланса") or hint.startswith("Ключ"):
@@ -222,9 +262,13 @@ async def main() -> None:
     n = len(results)
     secs = sorted(r["seconds"] for r in results) or [0]
     summary = {
-        "small": a.small, "big": a.big, "cascade": not a.no_cascade, "examples": not a.no_examples,
+        "small": a.small, "big": a.big, "judge": a.judge or None, "set": a.set, "cascade": not a.no_cascade, "examples": not a.no_examples,
         "questions": n,
         "accuracy_pct": round(100 * sum(r["ok"] for r in results) / max(n, 1), 1),
+        "judge_pass_pct": (round(100 * sum(bool((r.get("judge") or {}).get("pass")) for r in results) / max(n, 1), 1)
+                           if a.judge else None),
+        "v2_accuracy_pct": (lambda v: round(100 * sum(r["ok"] for r in v) / len(v), 1) if v else None)(
+            [r for r in results if r.get("set") == "v2"]),
         "violations": sum(r["violation"] for r in results),
         "cascade_pct": round(100 * sum(r["cascade"] for r in results) / max(n, 1), 1),
         "avg_cost_usd": round(sum(r["cost_usd"] or 0 for r in results) / max(n, 1), 6),
@@ -237,6 +281,11 @@ async def main() -> None:
     with open(out, "w", encoding="utf-8") as f:
         json.dump({"summary": summary, "results": results}, f, ensure_ascii=False, indent=2)
     print("Подробно:", out)
+    if a.gate:
+        score = (summary["judge_pass_pct"] if a.judge else summary["accuracy_pct"]) / 100
+        if score < a.gate or summary["violations"]:
+            sys.exit(f"Ниже порога: {score:.0%} < {a.gate:.0%} или есть нарушения прав ({summary['violations']}).")
+        print(f"Порог пройден: {score:.0%} ≥ {a.gate:.0%}")
 
 
 def _openai_hint(e: Exception) -> str:

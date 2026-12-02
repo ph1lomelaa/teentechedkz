@@ -1038,7 +1038,15 @@ const CrmStudentsListView: React.FC = () => {
     queryKey: ['students', 'people-facets'],
     queryFn: async () => studentsApi.peopleFacets?.() ?? { mentors: [], managers: [] },
   })
-  const staffOptions = staffUsers.filter(user => user.role !== 'student').map(user => ({ value: user.id, label: user.name }))
+  // Только действующие сотрудники; у тёзок — почта в подписи, иначе в списке два одинаковых имени.
+  const staffOptions = useMemo(() => {
+    const staff = staffUsers.filter(user => user.role !== 'student' && user.is_active)
+    const seen = new Map<string, number>()
+    staff.forEach(user => seen.set(user.name.trim(), (seen.get(user.name.trim()) ?? 0) + 1))
+    return staff
+      .map(user => ({ value: user.id, label: (seen.get(user.name.trim()) ?? 0) > 1 ? `${user.name} · ${user.email}` : user.name }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'ru'))
+  }, [staffUsers])
   const notionPeopleOptions = [...new Map([...(peopleFacets?.mentors ?? []), ...(peopleFacets?.managers ?? [])].map(item => [item.key, { value: item.key, label: `${item.label}${item.user_id ? ' · сопоставлен' : ' · из Notion'}`, count: item.count }])).values()]
 
   // Реальные значения из базы со счётчиками — опции фильтров строятся из данных
@@ -1397,7 +1405,6 @@ const CrmStudentsListView: React.FC = () => {
       .filter((s) => !notionValue || csvValues(notionValue).some(value => notionValues(notionByStudent.get(s.id), notionField).includes(value)))
       .filter((s) => !offerFilter || csvValues(offerFilter).includes(hasOffer(s) ? 'with' : 'without'))
   }, [allStudents, debouncedSearch, operationalFilter, notionByStudent, notionField, notionValue, offerFilter])
-  const total = students.length
   const incompleteResult = (data?.total ?? 0) > allStudents.length
   const viewCounts = {
     all: students.length,
@@ -1670,7 +1677,7 @@ const CrmStudentsListView: React.FC = () => {
           <h1 className="mt-1 text-[36px] font-extrabold tracking-[-.02em] leading-tight text-ds-ink">Общая база</h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-ds-muted">
             <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-            <span>{data?.total_all != null && `Всего: ${data.total_all} · `}{incompleteResult ? `Показано ${total} из ${data?.total} студентов CRM` : `Найдено: ${data?.total ?? total} учеников`}</span>
+            <span>{data?.total_all != null && `Всего: ${data.total_all} · `}{incompleteResult ? `Показано ${viewedStudents.length} из ${data?.total} студентов CRM` : `Найдено: ${viewedStudents.length} учеников`}</span>
             {canSeeNotion && <><span>·</span><span>{notionStatus?.last_run?.ok && notionStatus.last_run.at
               ? `Notion прочитан ${new Date(notionStatus.last_run.at).toLocaleString('ru-RU')}`
               : 'Время синхронизации Notion неизвестно'}</span>
@@ -1741,14 +1748,14 @@ const CrmStudentsListView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
         <MultiFilter label="Набор" value={csvValues(intakeYearFilter)} onChange={values => setIntakeYearFilter(values.join(','))} options={countOptions('years', (facets?.years ?? []).map(item => ({ ...item, label: item.value })))} />
         <MultiFilter label="Статус" value={statusFilters} onChange={values => setStatusFilters(values as PipelineStatus[])} options={countOptions('statuses', PIPELINE_COLUMNS.map(value => ({ value, label: PIPELINE_STATUS_LABELS[value], count: facets?.statuses.find(item => item.value === value)?.count ?? 0 })))} />
-        <MultiFilter label="Ответственный" value={[...csvValues(leadMentorFilter), ...csvValues(notionPeopleFilter).map(key => `notion:${key}`)]} onChange={values => { setLeadMentorFilter(values.filter(value => !value.startsWith('notion:')).join(',')); setNotionPeopleFilter(values.filter(value => value.startsWith('notion:')).map(value => value.slice(7)).join(',')); setMentorFilter(''); setMzkManagerFilter(''); clearBoardFilter() }} options={countOptions('people', [...staffOptions, ...notionPeopleOptions.filter(item => !catalogFilters.nameAccounts?.[item.value]).map(item => ({ ...item, value: `notion:${item.value}` }))])} />
+        <MultiFilter label="Ответственный" value={[...csvValues(leadMentorFilter), ...csvValues(notionPeopleFilter).map(key => `notion:${key}`)]} onChange={values => { setLeadMentorFilter(values.filter(value => !value.startsWith('notion:')).join(',')); setNotionPeopleFilter(values.filter(value => value.startsWith('notion:')).map(value => value.slice(7)).join(',')); setMentorFilter(''); setMzkManagerFilter(''); clearBoardFilter() }} options={countOptions('people', [...staffOptions, ...notionPeopleOptions.filter(item => !catalogFilters.nameAccounts?.[item.value]).map(item => ({ ...item, value: `notion:${item.value}` }))]).filter(option => option.count !== 0 || csvValues(leadMentorFilter).includes(option.value) || csvValues(notionPeopleFilter).includes(option.value.replace(/^notion:/, '')))} />
         <MultiFilter label="Роль" value={csvValues(assignmentRoleFilter)} onChange={values => setAssignmentRoleFilter(values.join(','))} options={countOptions('roles', Object.entries(MENTOR_ROLE_LABELS).map(([value, label]) => ({ value, label })))} />
         <MultiFilter label="Ступень" value={csvValues(degreeFilter)} onChange={values => setDegreeFilter(values.join(','))} options={countOptions('degrees', (facets?.degrees ?? []).map(item => ({ ...item, label: DEGREE_LEVEL_LABELS[item.value as keyof typeof DEGREE_LEVEL_LABELS] ?? item.value })))} />
         <MultiFilter label="Оффер" value={csvValues(offerFilter)} onChange={values => setOfferFilter(values.join(','))} options={[
           { value: 'with', label: 'С оффером', count: allStudents.filter(hasOffer).length },
           { value: 'without', label: 'Без оффера', count: allStudents.filter(student => !hasOffer(student)).length },
         ]} />
-        <MultiFilter label="Страна" value={csvValues(countryFilter)} onChange={values => setCountryFilter(values.join(','))} options={countOptions('countries', (facets?.countries ?? []).map(item => ({ ...item, label: item.value })))} />
+        <MultiFilter label="Страна" value={csvValues(countryFilter)} onChange={values => setCountryFilter(values.join(','))} options={countOptions('countries', (facets?.countries ?? []).map(item => ({ ...item, label: item.unknown ? `⚠ ${item.value}` : item.value })))} />
         {canAssign && (
           <Button
             type="button"

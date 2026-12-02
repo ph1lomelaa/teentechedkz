@@ -249,3 +249,33 @@ class AssistantAttachment(Base):
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     extracted_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AssistantMemory(Base):
+    """Поправка к ассистенту («как правильно») — память команды (v2, этап 5).
+
+    Появляется из 👎 с комментарием (status=proposed). Админ или академ-хед подтверждает
+    (approved) — и поправка попадает в контекст следующих вопросов: глобально или про
+    упомянутых людей (entity_refs). Текст уходит модели псевдонимизированным.
+    """
+
+    __tablename__ = "assistant_memory"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # global — для всех; user — только автору поправки.
+    scope: Mapped[str] = mapped_column(String(10), default="global", nullable=False)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    question: Mapped[str | None] = mapped_column(Text, nullable=True)
+    answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # [{"kind": "student"|"staff", "id": "..."}] — люди, о которых поправка.
+    entity_refs: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
+    source_message_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("assistant_messages.id", ondelete="SET NULL"), nullable=True
+    )
+    # proposed | approved | rejected
+    status: Mapped[str] = mapped_column(String(20), default="proposed", nullable=False, index=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

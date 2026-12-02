@@ -1,6 +1,8 @@
 """query_metric — подсчёты через семантический слой (semantic.py), без SQL от модели."""
 from __future__ import annotations
 
+import re
+
 from datetime import date
 from typing import Literal
 
@@ -77,9 +79,54 @@ async def _resolve_people(ctx: ToolContext, metric: semantic.Metric, filters: di
     return ids, labels
 
 
+async def _expand(ctx: ToolContext, metric: semantic.Metric, built: semantic.BuiltQuery, rows: list[dict], p,
+                  ids: dict, filters: dict) -> dict:
+    """Небольшое число про учеников — сразу и кто именно (до 10), чтобы ответ был развёрнутым, как у человека.
+    Список считает сервер; модель только пересказывает."""
+    if built.show != "number" or not rows:
+        return {}
+    try:
+        n = int(float(rows[0].get("value") or 0))
+    except (TypeError, ValueError):
+        return {}
+    if not 0 < n <= 10:
+        return {}
+    who: list[dict] = []
+    if metric.key == "mentor_load" and ids.get("mentor"):
+        from app.models.mentor_assignment import MentorAssignment
+        from app.models.student import Student
+        from sqlalchemy import select
+
+        from app.services.assistant.scope import apply_scope
+
+        q = (select(Student, MentorAssignment.role).join(MentorAssignment, MentorAssignment.student_id == Student.id)
+             .where(MentorAssignment.mentor_id.in_(ids["mentor"]), MentorAssignment.is_active == True,  # noqa: E712
+                    Student.is_archived == False))  # noqa: E712
+        if p.filters.get("role"):
+            q = q.where(MentorAssignment.role == p.filters["role"])
+        q = apply_scope(q, Student.id, ctx.scope).order_by(Student.intake_year, Student.full_name).limit(10)
+        for st, role in (await ctx.db.execute(q)).all():
+            who.append(row(student=ctx.pseudo.student(st.id, st.full_name), intake_year=st.intake_year,
+                           role=fmt.VALUE_LABELS.get(getattr(role, "value", role), getattr(role, "value", role))))
+    elif metric.key == "students":
+        lst = semantic.build_query(metric, group_by=[], filters=filters, period=p.period, date_from=p.date_from,
+                                   date_to=p.date_to, show="list", top_n=10, resolved_ids=ids)
+        _, lrows, *_ = await sql_tool.execute(lst.sql, user=ctx.user, grants=ctx.grants, scope=ctx.scope, max_rows=10)
+        who = _model_rows(ctx, lst, lrows)
+    if not who:
+        return {}
+    return {"кто_именно": who, "how_to_answer": f"После числа перечисли их списком ({len(who)}), с главным о каждом."}
+
+
+FOREIGN_STAFF = ("Пользователь видит только своих учеников, поэтому учеников и задачи другого сотрудника посчитать не "
+                 "может. Ответь прямо: «Вы видите только своих учеников — нагрузку <сотрудника> посмотреть нельзя, "
+                 "спросите у руководителя». Не называй это нулём.")
+
+
 def _model_rows(ctx: ToolContext, built: semantic.BuiltQuery, rows: list[dict]) -> list[dict]:
     """Строки для модели: имена → метки, остальное как есть (с вычисткой контактов)."""
     kinds = {d.key: d.match for d in built.metric.dimensions}
+    enums = {d.key for d in built.metric.dimensions if d.values}
     out = []
     for r in rows:
         new = {}
@@ -93,6 +140,8 @@ def _model_rows(ctx: ToolContext, built: semantic.BuiltQuery, rows: list[dict]) 
                 new[key] = ctx.pseudo.label_for("staff", value)
             elif isinstance(value, str) and kinds.get(key) == "student":
                 new[key] = ctx.pseudo.label_for("student", value)
+            elif isinstance(value, str) and key in enums:
+                new[key] = fmt.VALUE_LABELS.get(value, value)  # «банк», а не «bank»: модель пишет как в таблице
             else:
                 new[key] = ctx.pseudo.scrub_value(value)
         out.append(row(**new))
@@ -103,6 +152,27 @@ def _is_count(built: semantic.BuiltQuery) -> bool:
     return built.agg == "count" or not built.metric.money
 
 
+_JUNK_HINT = re.compile(r"потом|&|/|\\|,|;|\bили\b|\?", re.IGNORECASE)
+
+
+def is_junk(dim, value) -> bool:
+    """Значение разреза, которое явно заполнено с ошибкой (для показа отдельной строкой «Ошибки в данных»).
+
+    Страна — всё, что не каноническое название (синонимы уже сведены country_sql). Другие текстовые разрезы —
+    одна буква/цифра или несколько значений в одном поле («Малайзия потом Италия», «Италия & Корея»).
+    """
+    if value in (None, "") or dim.values or dim.kind != "text" or dim.match not in ("eq", "ilike"):
+        return False
+    text = str(value).strip()
+    if dim.key in ("country", "roadmap_country"):
+        if text in semantic.COUNTRY_ALIASES:
+            return False
+        low = text.lower()
+        mixed = any(c.lower() in low for c in semantic.COUNTRY_ALIASES)  # «Бакл-италия», «Китай гонконг»
+        return len(text) <= 2 or mixed or bool(_JUNK_HINT.search(text)) or bool(re.search(r"[A-Za-z]", text))
+    return len(text) <= 1 or bool(_JUNK_HINT.search(text))
+
+
 def _sorted_breakdown(rows: list[dict], dims: list) -> list[dict]:
     """«Не указано» (пустой разрез) — в конец, остальное как вернул запрос (по убыванию)."""
     def empty(r: dict) -> bool:
@@ -111,23 +181,26 @@ def _sorted_breakdown(rows: list[dict], dims: list) -> list[dict]:
 
 
 def build_display(built: semantic.BuiltQuery, rows: list[dict], total: int, truncated: bool,
-                  overall: float | None = None) -> str:
+                  overall: float | None = None, money_total: tuple[float, str] | None = None) -> str:
     """Число, разбивка или список для человека. overall — итог без разреза (для «Всего» и долей)."""
     metric = built.metric
     agg_title = metric.aggregates[built.agg][1]
-    head = fmt.caption([metric.title, built.period_label, *built.filters_text])
+    # Без подписи-«шапки»: условия подсчёта показывает блок «Как посчитано», число — сам текст ответа.
+    head = ""
     if built.show == "number":
-        value = rows[0].get("value") if rows else 0
-        value = value if value is not None else 0
-        shown = fmt.money(value, rows[0].get("currency") if rows else None) if metric.money and built.agg != "count" \
-            else fmt.fmt_number(value)
-        return fmt.join_blocks(f"**{agg_title}: {shown}**", head)
+        return ""
+    if not rows:
+        return ""
     if built.show == "table":
         dims = [metric.dim(k) for k in built.group_by]
         rows = _sorted_breakdown(rows, dims)
         share = overall is not None and overall > 0 and _is_count(built) and len(dims) == 1
         headers = [d.title for d in dims] + [agg_title] + (["Доля"] if share else [])
         body = []
+        junk: list[dict] = []
+        if len(dims) == 1:
+            junk = [r for r in rows if is_junk(dims[0], r.get(dims[0].key))]
+            rows = [r for r in rows if r not in junk]
         for r in rows:
             # Год — без разделителя тысяч («2027», а не «2 027»).
             line = [str(r.get(d.key)) if d.kind == "year" and r.get(d.key) is not None else fmt.fmt_value(r.get(d.key))
@@ -138,19 +211,33 @@ def build_display(built: semantic.BuiltQuery, rows: list[dict], total: int, trun
             else:
                 line.append(fmt.fmt_number(value))
             if share:
-                line.append(f"{round(float(value or 0) * 100 / overall)}%")
+                line.append(_pct(value, overall))
             body.append(line)
+        if junk:
+            n = sum(float(r.get("value") or 0) for r in junk)
+            values = ", ".join(f"«{r.get(dims[0].key)}» ({fmt.fmt_number(r.get('value'))})" for r in junk)
+            line = [f"⚠ Ошибки в данных: {values}", fmt.fmt_number(n)] + ([_pct(n, overall)] if share else [])
+            # Перед «не указано», если оно последнее.
+            pos = len(body) - (1 if rows and rows[-1].get(dims[0].key) in (None, "") else 0)
+            body.insert(pos, line)
+        if body and money_total and len(dims) == 1:
+            body.append(["**Всего**", f"**{fmt.money(money_total[0], money_total[1])}**"])
         if body and overall is not None and _is_count(built):
             body.append([f"**Всего**"] + [""] * (len(dims) - 1) + [f"**{fmt.fmt_number(overall)}**"]
                         + (["100%"] if share else []))
         right = set(range(len(dims), len(headers)))
-        out = fmt.join_blocks(head, fmt.table(headers, body, right=right) if body else "Ничего не найдено.")
+        out = fmt.join_blocks(head, fmt.table(headers, body, right=right))
     else:
         cols = [(c[1], c[2]) for c in metric.list_columns if c[2]]
-        out = fmt.join_blocks(head, fmt.rows_table(rows, cols) if rows else "Ничего не найдено.")
+        out = fmt.join_blocks(head, fmt.rows_table(rows, cols))
     if truncated and total > len(rows):
         out += "\n\n" + fmt.truncated_line(len(rows), total)
     return out
+
+
+def _pct(value, overall) -> str:
+    share = float(value or 0) * 100 / overall
+    return "<1%" if 0 < share < 0.5 else f"{round(share)}%"
 
 
 def explain_text(built: semantic.BuiltQuery) -> str:
@@ -171,12 +258,21 @@ def explain_text(built: semantic.BuiltQuery) -> str:
     return " · ".join(parts)
 
 
-def _summary(ctx: ToolContext, built: semantic.BuiltQuery, rows: list[dict], overall: float | None) -> dict | None:
+def _summary(ctx: ToolContext, built: semantic.BuiltQuery, rows: list[dict], overall: float | None,
+             money_total: tuple[float, str] | None = None) -> dict | None:
     """Готовые выводы для модели, чтобы текст ответа совпадал с таблицей."""
+    if built.show == "list" and rows and any("intake_year" in r for r in rows):
+        # Модель плохо считает строки сама («четверо 2027…» при пяти) — даём готовую разбивку.
+        by_year: dict = {}
+        for r in rows:
+            by_year[r.get("intake_year") or "не указан"] = by_year.get(r.get("intake_year") or "не указан", 0) + 1
+        return {"строк": len(rows), "по_году_поступления": by_year}
     if built.show != "table" or len(built.group_by) != 1:
         return None
     key = built.group_by[0]
-    known = [r for r in rows if r.get(key) not in (None, "")]
+    dim0 = built.metric.dim(key)
+    junk = [r for r in rows if is_junk(dim0, r.get(key))]
+    known = [r for r in rows if r.get(key) not in (None, "") and r not in junk]
     unknown = sum(float(r.get("value") or 0) for r in rows if r.get(key) in (None, ""))
     dim = built.metric.dim(key)
 
@@ -191,8 +287,19 @@ def _summary(ctx: ToolContext, built: semantic.BuiltQuery, rows: list[dict], ove
                                                  for r in known[:3]]}
     if overall is not None:
         out["всего"] = overall
+        parts = sum(float(r.get("value") or 0) for r in rows)
+        if _is_count(built) and parts > overall:
+            out["пояснение"] = (f"сумма строк ({fmt.fmt_number(parts)}) больше итога «всего» ({fmt.fmt_number(overall)} — "
+                                "это разные объекты, например ученики): один объект входит в несколько групп "
+                                "(у ученика два ведущих ментора). Называй итог так же, как метрику, и скажи это одной фразой")
+    if money_total:
+        out["всего"] = fmt.money(money_total[0], money_total[1])
     if unknown:
         out["без значения (не указано)"] = unknown
+    if junk:
+        out["ошибки в данных"] = {"значения": [ctx.pseudo.scrub_value(r.get(key)) for r in junk],
+                                  "сколько": sum(float(r.get("value") or 0) for r in junk),
+                                  "что сказать": "это поля, заполненные с ошибкой, — их стоит поправить в карточках"}
     return out
 
 
@@ -207,16 +314,24 @@ async def query_metric(ctx: ToolContext, p: QueryMetricParams) -> ToolResult:
     for key in list(filters) + list(p.group_by):
         metric.dim(key)  # понятная ошибка с допустимыми разрезами
     ids, labels = await _resolve_people(ctx, metric, filters)
+    # Ментор (видит только своих учеников) спрашивает про другого сотрудника — честное «не видно», а не «0».
+    if ctx.scope is not None and getattr(ctx.user.role, "value", ctx.user.role) == "mentor":
+        others = [v for k, vs in ids.items() if metric.dim(k).match == "person" for v in vs if v != str(ctx.user.id)]
+        if others:
+            raise ToolError(FOREIGN_STAFF)
     built = semantic.build_query(
         metric, agg=p.agg, group_by=p.group_by, filters=filters, period=p.period, date_from=p.date_from,
-        date_to=p.date_to, show=p.show, top_n=p.top_n, resolved_ids=ids, resolved_labels=labels,
+        date_to=p.date_to, show=p.show, top_n=(semantic.MAX_TOP_N if p.show == "table" and p.top_n == 20 else p.top_n), resolved_ids=ids, resolved_labels=labels,
     )
     columns, rows, total, truncated, checked = await sql_tool.execute(
         built.sql, user=ctx.user, grants=ctx.grants, scope=ctx.scope, max_rows=semantic.MAX_TOP_N,
     )
     if built.show == "number":
         total, truncated = 1, False
+        if rows and rows[0].get("value") is None and built.agg in ("sum", "count"):
+            rows[0]["value"] = 0  # SUM по пустому набору — это 0, а не «нет данных»
     overall = None
+    money_total: tuple[float, str] | None = None
     if built.show == "table" and built.group_by:
         # Итог без разреза отдельным запросом: ученик в двух группах считается один раз,
         # а строки за пределами top_n тоже входят во «Всего».
@@ -228,6 +343,11 @@ async def query_metric(ctx: ToolContext, p: QueryMetricParams) -> ToolResult:
             whole.sql, user=ctx.user, grants=ctx.grants, scope=ctx.scope, max_rows=1)
         value = whole_rows[0].get("value") if whole_rows else None
         overall = float(value) if value is not None and not (metric.money and built.agg != "count") else None
+        if metric.money and built.agg == "sum" and value is not None and whole_rows:
+            # Деньги — итог только в одной валюте (иначе складывать нельзя); модели — готовая сумма.
+            currency = whole_rows[0].get("currency")
+            if currency and "," not in str(currency):
+                money_total = (float(value), currency)
     # Для модели — фильтры как она их передала (метки), без настоящих имён.
     note_parts = [built.period_label]
     if p.filters:
@@ -238,8 +358,15 @@ async def query_metric(ctx: ToolContext, p: QueryMetricParams) -> ToolResult:
     return ToolResult(
         rows=_model_rows(ctx, built, rows), total_rows=total, truncated=truncated, sql=checked,
         note="; ".join(p for p in note_parts if p),
-        display=build_display(built, rows, total, truncated, overall),
+        display=build_display(built, rows, total, truncated, overall, money_total),
         explain=explain_text(built),
         extra={"metric": metric.key, "shown_to_user": True,
-               **({"итог": summ} if (summ := _summary(ctx, built, rows, overall)) else {})},
+               **({"итог": summ} if (summ := _summary(ctx, built, rows, overall, money_total)) else {}),
+               **(await _expand(ctx, metric, built, rows, p, ids, filters)),
+               # Пользователь видит не всех учеников: подсчёт только по его скоупу (важно, если спрашивают
+               # про чужого сотрудника — «0» значит «среди ваших учеников», а не «у него нет»).
+               **({"права": f"посчитано только по ученикам, доступным пользователю ({len(ctx.scope)}). Если фильтр "
+                            "по другому сотруднику — его учеников целиком пользователь не видит: так и скажите, "
+                            "а не «у него 0»"}
+                  if ctx.scope is not None else {})},
     )

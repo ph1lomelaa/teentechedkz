@@ -38,13 +38,30 @@ async def resolve_staff(ctx: ToolContext, ref: str | None) -> User | None:
     except ValueError:
         pass
     name = ctx.pseudo.restore(text)
-    found = list((await ctx.db.execute(
-        select(User).where(User.name.ilike(f"%{name}%"), User.role != UserRole.student).limit(5)
-    )).scalars().all())
+    # Общий матчер сущностей: падежи, казахские буквы, имя/фамилия/отчество в любом порядке.
+    from app.services.assistant.entities import build_index
+
+    # Точное ФИО («Дана Демо») — сразу он, даже если часть слов служебная или есть тёзки.
+    exact = (await ctx.db.execute(select(User).where(
+        func.lower(User.name) == name.lower(), User.role != UserRole.student))).scalars().all()
+    if len(exact) == 1:
+        return exact[0]
+    index = await build_index(ctx.db, [], include_inactive_staff=True)
+    matched = index.match(name, kinds={"staff"})
+    found = [u for u in [await ctx.db.get(User, c.id) for c in matched[:5]] if u]
+    if not found:
+        found = list((await ctx.db.execute(
+            select(User).where(User.name.ilike(f"%{name}%"), User.role != UserRole.student).limit(5)
+        )).scalars().all())
+    if len(found) > 1:
+        active = [u for u in found if u.is_active]
+        found = active or found
     if not found:
         raise ToolError("Сотрудник не найден")
     if len(found) > 1:
-        labels = ", ".join(f"{staff_ref(ctx, u)} ({u.role.value})" for u in found)
+        from app.services.assistant.entities import staff_subtitle
+
+        labels = "; ".join(f"{staff_ref(ctx, u)} ({staff_subtitle(u)})" for u in found)
         raise ToolError(f"Подходят несколько сотрудников: {labels}. Уточните.")
     return found[0]
 

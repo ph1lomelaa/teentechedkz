@@ -97,7 +97,8 @@ def student_link(name: Any, student_id: Any) -> str:
         return EMPTY
     if not student_id:
         return str(name)
-    return f"[{str(name).replace(']', '')}](/workspace/students/{student_id})"
+    text = str(name).replace("[", "\\[").replace("]", "\\]")  # «[ТЕСТ] Имя» не ломает ссылку
+    return f"[{text}](/workspace/students/{student_id})"
 
 
 def truncated_line(shown: int, total: int) -> str:
@@ -143,6 +144,6 @@ def rows_table(rows: list[dict], columns: list[tuple[str, str]], *, total: int |
 def restored_table(restore, rows: list[dict], columns: list[tuple[str, str]], total: int | None = None) -> str:
     """Таблица из строк инструмента (в псевдонимах): метки → настоящие имена через restore."""
     if not rows:
-        return "Ничего не найдено."
+        return ""  # пусто — скажет текст ответа, пустая таблица не нужна
     real = [{k: (restore(v) if isinstance(v, str) else v) for k, v in r.items()} for r in rows]
     return rows_table(real, columns, total=total, link_student=False)

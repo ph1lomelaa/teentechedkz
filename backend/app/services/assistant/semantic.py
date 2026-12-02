@@ -143,49 +143,8 @@ SYNONYMS: dict[str, dict[str, str]] = {
 }
 
 
-# Страна в заявках пишется вручную и вразнобой («Корея», «южная корея», «south korea» — на проде
-# 30.11.2026 одна страна в 4 строках). Для разрезов и фильтров приводим к одному названию.
-COUNTRY_ALIASES: dict[str, tuple[str, ...]] = {
-    "Корея": ("корея", "южная корея", "республика корея", "south korea", "korea", "republic of korea", "кр"),
-    "Китай": ("китай", "кнр", "china", "пекин", "шанхай", "beijing"),
-    "Гонконг": ("гонконг", "hong kong", "hk"),
-    "США": ("сша", "usa", "us", "америка", "united states"),
-    "Великобритания": ("великобритания", "англия", "британия", "uk", "united kingdom", "england"),
-    "ОАЭ": ("оаэ", "uae", "дубай", "эмираты"),
-    "Италия": ("италия", "italy"),
-    "Германия": ("германия", "germany"),
-    "Япония": ("япония", "japan"),
-    "Австрия": ("австрия", "austria"),
-    "Венгрия": ("венгрия", "hungary"),
-    "Чехия": ("чехия", "czech republic", "czechia"),
-    "Малайзия": ("малайзия", "malaysia"),
-    "Канада": ("канада", "canada"),
-    "Польша": ("польша", "poland"),
-    "Франция": ("франция", "france"),
-    "Нидерланды": ("нидерланды", "голландия", "netherlands"),
-    "Испания": ("испания", "spain"),
-    "Сингапур": ("сингапур", "singapore"),
-    "Турция": ("турция", "turkey", "türkiye"),
-    "Казахстан": ("казахстан", "kazakhstan"),
-}
-
-
-def country_sql(column: str) -> str:
-    """Название страны в одном виде: синонимы → каноническое, остальное — с заглавной, без пробелов по краям."""
-    norm = f"lower(btrim({column}))"
-    whens = " ".join(f"WHEN {norm} IN ({', '.join(repr(a) for a in aliases)}) THEN {canon!r}"
-                     for canon, aliases in COUNTRY_ALIASES.items())
-    first_upper = f"upper(left(btrim({column}), 1)) || substr(btrim({column}), 2)"
-    return f"(CASE WHEN COALESCE(btrim({column}), '') = '' THEN NULL {whens} ELSE {first_upper} END)"
-
-
-def canonical_country(value: str) -> str:
-    """«южная корея» → «Корея» — для фильтра по стране (тот же словарь, что в country_sql)."""
-    low = value.strip().lower()
-    for canon, aliases in COUNTRY_ALIASES.items():
-        if low in aliases:
-            return canon
-    return value.strip()
+# Страна в заявках пишется вручную и вразнобой — словарь синонимов общий со всей платформой.
+from app.services.student_countries import COUNTRY_ALIASES, canonical_country, country_sql  # noqa: E402,F401
 
 
 @lru_cache(maxsize=1)
@@ -215,8 +174,10 @@ def metrics() -> dict[str, Metric]:
             Dimension("intake_season", "Сезон", "s.intake_season", values=_enum("students", "intake_season")),
             Dimension("degree_level", "Уровень", "s.degree_level", values=_enum("students", "degree_level")),
             Dimension("city", "Город", "s.city", match="ilike"),
-            Dimension("country", "Страна", country_sql("pc.country"), joins=("primary_country",), match="ilike"),
-            Dimension("roadmap_country", "Страна роадмапа", "r.country_name", joins=("roadmap",), match="ilike"),
+            Dimension("country", "Страна", country_sql("pc.country"), joins=("primary_country",), match="ilike",
+                      hint="по умолчанию для «по странам»: страна основной заявки"),
+            Dimension("roadmap_country", "Страна роадмапа", "r.country_name", joins=("roadmap",), match="ilike",
+                      hint="только если прямо спросили про роадмап"),
             Dimension("pipeline_status", "Статус договора", "c.pipeline_status", joins=("contract",),
                       values=_enum("contracts", "pipeline_status")),
             Dimension("lead_mentor", "Ведущий ментор", "ma.mentor_id", joins=("lead", "lead_staff"),
@@ -721,6 +682,8 @@ def describe_for_model(grants: frozenset[str]) -> str:
             part = d.key
             if d.values and len(d.values) <= 10:
                 part += "{" + "|".join(d.values) + "}"
+            if d.hint:
+                part += f" ({d.hint})"
             dims.append(part)
         aggs = "/".join(mt.aggregates)
         period = "" if mt.time_column else "; без периода"

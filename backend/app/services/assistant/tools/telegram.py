@@ -59,10 +59,49 @@ def _sender(ctx: ToolContext, m: TelegramMessage, student: Student | None) -> st
     return "участник " + ctx.pseudo.person(name or "без имени", m.sender_tg_id)
 
 
+async def resolve_chat(ctx: ToolContext, chat: str | None) -> TelegramChat | None:
+    """Чат по названию («Бекзат Жумабек — Инара»), только в скоупе. Совпадение по основам слов: имя в вопросе
+    могло прийти полным ФИО («Раимбекова Инара»), а в названии — только «Инара»; берём чат с наибольшим
+    числом совпавших слов."""
+    if not chat:
+        return None
+    raw = ctx.pseudo.restore(chat).lower().replace("ё", "е")
+    stems = {w[:5] for w in "".join(c if c.isalnum() else " " for c in raw).split() if len(w) >= 3}
+    if not stems:
+        return None
+    q = (select(TelegramChat).distinct()
+         .outerjoin(TelegramChatSession, TelegramChatSession.chat_id == TelegramChat.id)
+         .where(TelegramChat.title.isnot(None)))
+    cond = _scope_condition(ctx)
+    if cond is not None:
+        q = q.where(cond)
+    # Доля слов названия, нашедшихся в запросе: «Бекзат Жумабек — Инара» (3 из 3) лучше, чем
+    # «TeenTechEd · [ТЕСТ] Алимов Бекзат Нурланович» (1 из 5), даже если запрос развернулся в полное ФИО.
+    scored = []
+    for c in (await ctx.db.execute(q)).scalars().all():
+        title = (c.title or "").lower().replace("ё", "е")
+        words = {w[:5] for w in "".join(ch if ch.isalnum() else " " for ch in title).split() if len(w) >= 3}
+        hits = len(words & stems)
+        if hits >= min(2, len(stems), len(words)):
+            scored.append((hits / len(words), c))
+    best = max((sc for sc, _ in scored), default=0)
+    found = [c for sc, c in scored if sc == best and sc >= 0.5]
+    if not found:
+        raise ToolError(f"Чат с названием «{ctx.pseudo.scrub(chat)}» не найден среди доступных. "
+                        "Попробуйте имя ученика (student) или другое слово из названия.")
+    if len(found) > 1:
+        titles = "; ".join(ctx.pseudo.scrub(c.title or "без названия") for c in found[:5])
+        raise ToolError(f"Под «{ctx.pseudo.scrub(chat)}» подходят несколько чатов: {titles}. Уточните у пользователя.")
+    return found[0]
+
+
 def message_display(ctx: ToolContext, rows: list[dict], total: int) -> str:
     from app.services.assistant.display import restored_table
 
     cols = [("at", "Когда"), ("student", "Ученик"), ("sender", "Кто"), ("text", "Текст")]
+    # «Кто: ученик Оспанов Ержан» рядом с колонкой «Ученик» — повтор; пишем просто «ученик».
+    rows = [{**r, "sender": "ученик"} if r.get("student") and r.get("sender") == f"ученик {r['student']}" else r
+            for r in rows]
     return restored_table(ctx.pseudo.restore, rows, cols, total)
 
 
@@ -77,6 +116,7 @@ def _message_row(ctx: ToolContext, m: TelegramMessage, student: Student | None, 
 
 class LastMessagesParams(BaseModel):
     student: str | None = Field(None, description="Ученик: метка S1, id или имя. Если пусто — по всем доступным чатам")
+    chat: str | None = Field(None, description="Название чата, если он не привязан к ученику (слова из названия)")
     who: Literal["any", "client", "staff"] = Field("any", description="client — ученик/родитель, staff — сотрудники")
     limit: int = 10
 
@@ -87,6 +127,7 @@ class LastMessagesParams(BaseModel):
       status_text="Смотрю Telegram-чаты…")
 async def get_last_messages(ctx: ToolContext, p: LastMessagesParams) -> ToolResult:
     student = await resolve_student(ctx, p.student, required=False)
+    chat = await resolve_chat(ctx, p.chat)
     q = (select(TelegramMessage, Student)
          .outerjoin(TelegramChatSession, TelegramChatSession.id == TelegramMessage.session_id)
          .outerjoin(Student, Student.id == TelegramChatSession.student_id))
@@ -95,6 +136,8 @@ async def get_last_messages(ctx: ToolContext, p: LastMessagesParams) -> ToolResu
         q = q.where(cond)
     if student:
         q = q.where(TelegramChatSession.student_id == student.id)
+    if chat:
+        q = q.where(TelegramMessage.chat_id == chat.id)
     if p.who == "client":
         q = q.where(TelegramMessage.sent_by_user_id.is_(None))
     elif p.who == "staff":
@@ -202,22 +245,39 @@ async def unanswered_chats(ctx: ToolContext, p: UnansweredParams) -> ToolResult:
     return res
 
 
+def chat_has_student(res: ToolResult) -> bool:
+    return any(not str(r.get("student", "")).startswith("чат без ученика") for r in res.rows)
+
+
 class DigestParams(BaseModel):
-    date_from: date | None = Field(None, description="Начало периода (по умолчанию 7 дней назад)")
+    date_from: date | None = Field(None, description="Начало периода (по умолчанию 7 дней назад; для одного ученика/чата — 90)")
     date_to: date | None = Field(None, description="Конец периода включительно (по умолчанию сегодня)")
     student: str | None = Field(None, description="Только чат этого ученика")
+    chat: str | None = Field(None, description="Только этот чат — по словам из названия (для чатов без ученика)")
     focus: str | None = Field(None, description="На чём сделать акцент: проблемы, оплаты, документы…")
 
 
 @tool("telegram_digest",
-      "Сводка по Telegram-чатам за период: по каждому чату отдельно, затем общая. Сырые сообщения не отдаются — "
-      "только готовые сводки. Большие периоды считаются в фоне, пользователь увидит прогресс.",
+      "Сводка по Telegram-чатам за период: по каждому чату отдельно (о чём говорили, договорились, что сделать, "
+      "без ответа), затем общая. Для «о чём говорили / что делать» по ученику или чату. Сырые сообщения не "
+      "отдаются — только готовые сводки. Большие периоды считаются в фоне, пользователь увидит прогресс.",
       DigestParams, permission=("telegram_chats", Action.view), available=telegram_content_enabled, source="telegram_digest",
       status_text="Готовлю сводку по Telegram-чатам…")
 async def telegram_digest(ctx: ToolContext, p: DigestParams) -> ToolResult:
     from app.services.assistant import digest
 
-    student = await resolve_student(ctx, p.student, required=False)
-    start, end = period_bounds(p.date_from, p.date_to)
-    return await digest.telegram_digest(ctx, start=start, end=end, student=student,
-                                        focus=ctx.pseudo.restore(p.focus) if p.focus else None)
+    chat = await resolve_chat(ctx, p.chat)
+    # Чат по названию точнее ученика: имя из названия чата может совпасть с другим учеником.
+    student = None if chat else await resolve_student(ctx, p.student, required=False)
+    # Один ученик/чат: «о чём говорили» — это вся недавняя переписка, а не только последняя неделя.
+    start, end = period_bounds(p.date_from, p.date_to, default_days=90 if (student or chat) else 7)
+    res = await digest.telegram_digest(ctx, start=start, end=end, student=student, chat_id=chat.id if chat else None,
+                                       focus=ctx.pseudo.restore(p.focus) if p.focus else None)
+    res.extra = {**(res.extra or {}), "period": f"{p.date_from or start.date()} — {p.date_to or (end.date() - timedelta(days=1))}"}
+    if (student or chat) and res.rows:
+        res.extra["how_to_answer"] = ("Перескажи сводку чата почти полностью, своими словами и по тем же блокам: что "
+                                      "обсуждали, о чём договорились (что уже сделано), что сделать — кому и к какому "
+                                      "сроку, что осталось без ответа. Сохрани конкретику: вузы, баллы, сроки, дни и время.")
+    if chat and not chat_has_student(res):
+        res.extra["chat_note"] = "Чат не привязан к ученику платформы."
+    return res

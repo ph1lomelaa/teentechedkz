@@ -138,9 +138,13 @@ class ToolAccessTests(unittest.TestCase):
     def test_student_gets_nothing(self) -> None:
         self.assertEqual(self.names(UserRole.student), set())
 
-    def test_mentor_has_no_assistant_by_default(self) -> None:
-        # 30.11.2026: ассистент у управления и финансиста; ментору — только через «Права доступа».
-        self.assertEqual(self.names(UserRole.mentor), set())
+    def test_mentor_has_assistant_without_money(self) -> None:
+        # 02.12.2026: ассистент открыт менторам — но без финансов и выгрузок.
+        names = self.names(UserRole.mentor)
+        self.assertIn("find", names)
+        self.assertIn("get_record", names)
+        self.assertNotIn("debts_overview", names)
+        self.assertNotIn("contract_summary", names)
 
     def test_mentor_has_no_finance_or_export(self) -> None:
         # Если ментору откроют ассистента в «Правах доступа», деньги и выгрузка ему всё равно закрыты.

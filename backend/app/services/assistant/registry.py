@@ -41,6 +41,10 @@ class ToolContext:
     emit: Emit = _noop_emit
     # Сообщение пользователя текущего хода — основание для действий.
     user_message_id: uuid.UUID | None = None
+    # Пользователь прямо попросил таблицу — показываем её даже для нескольких строк.
+    wants_table: bool = False
+    # Сколько поисков по текстам подряд ничего не дали — чтобы не перебирать синонимы до лимита шагов.
+    search_misses: int = 0
 
     def can(self, resource: str, action: Action) -> bool:
         return f"{resource}:{action.value}" in self.grants
@@ -75,6 +79,8 @@ class ToolResult:
             data.update(self.extra)
         if self.display:
             data["shown_to_user"] = True
+            data["how_to_answer"] = ("Таблица уже под ответом. Не перечисляй её строки — напиши итог и самое "
+                                     "важное в 1–2 предложениях.")
         return data
 
 

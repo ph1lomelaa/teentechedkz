@@ -29,7 +29,7 @@ from app.models.assistant import (
 from app.models.user import User
 from app.services.assistant import budget
 from app.services.assistant.context import ContextItem
-from app.services.assistant.registry import ToolError, export_allowed, available_tools
+from app.services.assistant.registry import ToolError, available_tools, export_allowed, user_grants
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 logger = logging.getLogger(__name__)
@@ -68,6 +68,7 @@ async def status(current_user: CurrentUser):
         "can_export": export_allowed(current_user),
         "telegram_content": settings.AI_ASSISTANT_TELEGRAM_CONTENT_ENABLED,
         "actions_enabled": settings.AI_ASSISTANT_ACTIONS_ENABLED,
+        "can_review": f"assistant:{Action.manage.value}" in user_grants(current_user),
         "tools": [t.name for t in tools],
         "examples": EXAMPLES,
     }
@@ -104,7 +105,8 @@ def _tool_out(m: AssistantMessage) -> dict:
     # SQL в браузер не отдаём: «Как посчитано» — простыми словами (explain), запрос остаётся в аудите.
     args = {k: v for k, v in (m.tool_args or {}).items() if k != "sql"}
     return {"id": str(m.id), "tool": m.tool_name, "label": m.content, "args": args,
-            "exportable": bool(m.sql_text), "total_rows": meta.get("total_rows"), "shown_rows": meta.get("shown_rows"),
+            # Выгрузка — только для списков и таблиц: одно число в Excel не нужно.
+            "exportable": bool(m.sql_text) and (meta.get("total_rows") or 0) > 1, "total_rows": meta.get("total_rows"), "shown_rows": meta.get("shown_rows"),
             "truncated": bool(meta.get("truncated")), "error": meta.get("error"), "note": meta.get("note"),
             "explain": meta.get("explain")}
 
@@ -299,8 +301,51 @@ async def feedback(message_id: uuid.UUID, body: FeedbackBody, db: DB, current_us
                 candidate = await examples.add_feedback_candidate(
                     db, question=question, topic=meta.get("topic") or "complex",
                     call={"tool": tool_msg.tool_name, "args": args}, message_id=msg.id)
+    correction = False
+    if not body.good and body.comment:
+        # «Как правильно» — в очередь поправок: после проверки руководителем станет памятью ассистента.
+        from app.services.assistant import memory
+
+        correction = await memory.propose(db, current_user, msg, body.comment) is not None
     await db.commit()
-    return {"ok": True, "candidate": candidate}
+    return {"ok": True, "candidate": candidate, "correction": correction}
+
+
+class MemoryReview(BaseModel):
+    approve: bool
+    text: str | None = Field(None, max_length=2000)
+    scope: Literal["global", "user"] | None = None
+
+
+def _memory_out(m) -> dict:
+    return {"id": str(m.id), "text": m.text, "question": m.question, "answer": (m.answer or "")[:1500],
+            "status": m.status, "scope": m.scope, "created_at": m.created_at, "reviewed_at": m.reviewed_at,
+            "people": len(m.entity_refs or [])}
+
+
+@router.get("/memory")
+async def memory_list(db: DB, current_user: CurrentUser, status: Literal["proposed", "approved", "rejected"] = "proposed"):
+    """Очередь поправок «как правильно» (и уже принятые) — для админа и академ-хеда."""
+    _guard(current_user)
+    require_access(current_user, "assistant", Action.manage)
+    from app.models.assistant import AssistantMemory
+
+    items = (await db.execute(select(AssistantMemory).where(AssistantMemory.status == status)
+                              .order_by(AssistantMemory.created_at.desc()).limit(200))).scalars().all()
+    return {"items": [_memory_out(m) for m in items]}
+
+
+@router.post("/memory/{memory_id}/review")
+async def memory_review(memory_id: uuid.UUID, body: MemoryReview, db: DB, current_user: CurrentUser):
+    _guard(current_user)
+    require_access(current_user, "assistant", Action.manage)
+    from app.services.assistant import memory
+
+    mem = await memory.review(db, current_user, memory_id, approve=body.approve, text=body.text, scope=body.scope)
+    if not mem:
+        raise HTTPException(status_code=404, detail="Поправка не найдена")
+    await db.commit()
+    return _memory_out(mem)
 
 
 @router.get("/context/search")

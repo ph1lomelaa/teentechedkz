@@ -464,14 +464,17 @@ RULES: tuple[Rule, ...] = (
     # ---------------------------------------------------------------- ИИ-ассистент
     # Объём ответа — права самого человека: инструменты ассистента проверяют те
     # же правила (finance_desk, confidential_notes…) и скоуп «мои студенты».
-    # 30.11.2026: ментору пока не включаем — только управление и финансист.
+    # 02.12.2026: включён и менторам — ментор видит только своих учеников (скоуп), финансы ему закрыты.
     Rule("assistant", _V, frozenset({UserRole.admin, UserRole.academic_head, UserRole.mzk_manager,
-                                     UserRole.finance_manager}),
+                                     UserRole.finance_manager, UserRole.mentor}),
          extra_rules=(
              "Каждый инструмент проверяет своё право реестра и скоуп студентов — services/assistant/registry.py:142",
              "Выгрузка в Excel — роли из AI_ASSISTANT_EXPORT_ROLES — services/assistant/registry.py:192",
              "Выключен флагом AI_ASSISTANT_ENABLED — api/v1/endpoints/assistant.py:45",
          )),
+    # v2: поправки «как правильно» из 👎 становятся памятью ассистента только после проверки.
+    Rule("assistant", _M, frozenset({UserRole.admin, UserRole.academic_head}),
+         extra_rules=("Очередь поправок и их подтверждение — api/v1/endpoints/assistant.py:325",)),
 
     # ---------------------------------------------------------------- интеграции
     Rule("sync", _M, STAFF,

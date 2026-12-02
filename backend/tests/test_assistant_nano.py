@@ -288,11 +288,14 @@ def test_metric_display_number_table_money():
 
     m = semantic.metrics()
     built = semantic.build_query(m["students"], filters={"intake_year": 2027})
-    out = build_display(built, [{"value": 42}], 1, False)
-    assert "**Учеников: 42**" in out and "Год поступления: 2027" in out
+    # Одно число — в тексте ответа; условия — в «Как посчитано» (без дублей под ответом).
+    assert build_display(built, [{"value": 42}], 1, False) == ""
+    from app.services.assistant.tools.metrics import explain_text
+
+    assert "Год поступления: 2027" in explain_text(built)
     built = semantic.build_query(m["payments"], group_by=["method"], period="last_month")
     out = build_display(built, [{"method": "kaspi", "currency": "KZT", "value": 1500000}], 1, False)
-    assert "| Kaspi | 1 500 000 KZT |" in out and "за ноябрь 2026" in out
+    assert "| Kaspi | 1 500 000 KZT |" in out and "за ноябрь" not in out
     assert "|---|---:|" in out, "числа выровнены вправо"
     built = semantic.build_query(m["students"], show="list", top_n=1)
     out = build_display(built, [{"student_id": "s1", "student": "Аня", "intake_year": 2027, "city": None}], 3, True)

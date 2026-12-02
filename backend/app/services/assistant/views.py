@@ -503,6 +503,7 @@ EXCLUDED_TABLES: dict[str, str] = {
     "assistant_usage": "данные самого ассистента",
     "assistant_examples": "данные самого ассистента (библиотека примеров)",
     "assistant_attachments": "файлы, приложенные к вопросам (видит только автор)",
+    "assistant_memory": "поправки к ассистенту (подаются в контекст сервером)",
 }
 
 RO_ROLE = "tte_assistant_ro"
