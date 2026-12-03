@@ -203,6 +203,9 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script_stop: true
+          # По умолчанию 10m: 02.12.2026 сборка фронта (tsc + vite) на сервере шла дольше, и деплой
+          # обрывался «Run Command Timeout» до перезапуска контейнеров.
+          command_timeout: 30m
           script: |
             cd "${{ secrets.DEPLOY_PATH }}"
             previous_sha=$(git rev-parse HEAD)
