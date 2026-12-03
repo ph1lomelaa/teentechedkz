@@ -195,10 +195,17 @@ jobs:
     needs: validate
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          # Репозиторий приватный (03.12.2026): сервер качает код временным токеном этого запуска,
+          # постоянных ключей и паролей на сервере нет. Токен живёт, пока идёт запуск.
+          GH_TOKEN: ${{ github.token }}
         with:
+          envs: GH_TOKEN
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -209,7 +216,9 @@ jobs:
           script: |
             cd "${{ secrets.DEPLOY_PATH }}"
             previous_sha=$(git rev-parse HEAD)
-            git fetch origin main
+            # Токен — только в заголовке этой команды: в .git/config и URL он не сохраняется.
+            git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+              fetch "https://github.com/${{ github.repository }}.git" main
             git checkout --detach "${{ github.sha }}"
             echo "Previous revision: ${previous_sha}"
             docker compose -f docker-compose.prod.yml build backend worker frontend
