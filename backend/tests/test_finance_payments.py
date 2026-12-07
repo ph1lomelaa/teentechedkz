@@ -7,7 +7,8 @@ FINANCE_TEST_DATABASE_URL=postgresql+asyncpg://.../tte_finance_check_... pytest 
 import asyncio
 import os
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 
 import pytest
@@ -73,7 +74,7 @@ async def run():
     app.dependency_overrides[get_db] = db_dep
     who = {'user': fin}
     app.dependency_overrides[get_current_user] = lambda: who['user']
-    today = date.today()
+    today = datetime.now(ZoneInfo('Asia/Almaty')).date()  # как в приложении, а не по UTC раннера
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url='http://t/api/v1/') as client:
         async def call(method, path, expected=200, **kw):

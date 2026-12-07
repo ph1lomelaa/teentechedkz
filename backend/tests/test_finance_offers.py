@@ -5,7 +5,8 @@ FINANCE_TEST_DATABASE_URL=postgresql+asyncpg://.../tte_finance_check_... pytest 
 import asyncio
 import os
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 
 import pytest
@@ -191,7 +192,7 @@ async def run():
         waiting = (await client.get('finance/counters')).json()['offers_waiting']
         r = await client.post(f"finance/offers/{row['contract_id']}/issue")
         assert r.status_code == 200, r.text
-        assert r.json()['created_item'] and r.json()['due_date'] == (date.today() + timedelta(days=5)).isoformat()
+        assert r.json()['created_item'] and r.json()['due_date'] == (datetime.now(ZoneInfo('Asia/Almaty')).date() + timedelta(days=5)).isoformat()
         assert (await client.get('finance/counters')).json()['offers_waiting'] == waiting - 1
         detail = (await client.get(f"finance/contracts/{row['contract_id']}")).json()
         after = next(i for i in detail['schedule'] if i['label'] == 'Остаток после оффера')
