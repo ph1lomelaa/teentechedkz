@@ -67,6 +67,7 @@ function open(props: { initialKind?: 'student' | 'staff' } = {}) {
 async function pickStudent() {
   fireEvent.change(screen.getByLabelText('Поиск студента по имени'), { target: { value: 'Алим' } })
   fireEvent.click(await screen.findByRole('option', { name: 'Алимов Бекзат' }))
+  expect(screen.getByRole('button', { name: 'Убрать студента' })).toBeInTheDocument()
 }
 
 const title = () => screen.getByLabelText('Что нужно сделать')
@@ -74,7 +75,10 @@ const title = () => screen.getByLabelText('Что нужно сделать')
 beforeEach(() => {
   vi.clearAllMocks()
   granted = PERMS.admin
-  studentsList.mockResolvedValue({ items: [{ id: 's1', full_name: 'Алимов Бекзат' }] })
+  studentsList.mockImplementation(async ({ search }: { search?: string }) => ({
+    items: search === 'Алим' ? [{ id: 's1', full_name: 'Алимов Бекзат' }] : [],
+  }))
+  listByStudent.mockResolvedValue([])
   studentRoadmaps.mockResolvedValue([
     {
       id: 'rm1', name: 'Италия', status: 'active',

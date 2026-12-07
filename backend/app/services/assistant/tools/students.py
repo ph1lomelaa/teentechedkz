@@ -11,6 +11,7 @@ from sqlalchemy import String, and_, cast, exists, func, select
 from app.models.application import Application
 from app.models.contract import Contract
 from app.models.mentor_assignment import MentorAssignment
+from app.services.platform_query.team import active_member
 from app.models.roadmap import Roadmap
 from app.models.student import Student
 from app.models.user import User, UserRole
@@ -154,10 +155,12 @@ async def count_students(ctx: ToolContext, p: CountStudentsParams) -> ToolResult
     if p.mentor:
         mentor = await resolve_staff(ctx, p.mentor)
         conds.append(exists().where(MentorAssignment.student_id == Student.id,
-                                    MentorAssignment.mentor_id == mentor.id, MentorAssignment.is_active == True))  # noqa: E712
+                                    MentorAssignment.mentor_id == mentor.id, active_member()))
     if p.mzk_manager:
+        # МЗК — из команды ученика, как фильтр «Ответственный» в общей базе.
         mzk = await resolve_staff(ctx, p.mzk_manager)
-        conds.append(exists().where(Contract.student_id == Student.id, Contract.mzk_manager_id == mzk.id))
+        conds.append(exists().where(MentorAssignment.student_id == Student.id, MentorAssignment.role == "mzk",
+                                    MentorAssignment.mentor_id == mzk.id, active_member()))
 
     if not p.group_by:
         q = apply_scope(select(func.count(Student.id)).where(and_(*conds)), Student.id, ctx.scope)
@@ -179,7 +182,7 @@ async def count_students(ctx: ToolContext, p: CountStudentsParams) -> ToolResult
         key = MentorAssignment.mentor_id
         q = (select(key.label("key"), func.count(func.distinct(Student.id)).label("count"))
              .join(MentorAssignment, and_(MentorAssignment.student_id == Student.id,
-                                          MentorAssignment.is_active == True, MentorAssignment.role == "lead"))  # noqa: E712
+                                          active_member(), MentorAssignment.role == "lead"))
              .where(and_(*conds)))
     q = apply_scope(q, Student.id, ctx.scope).group_by(key).order_by(func.count(Student.id).desc())
     groups = (await ctx.db.execute(q)).all()
@@ -205,9 +208,12 @@ async def get_student_profile(ctx: ToolContext, p: StudentParams) -> ToolResult:
         select(Contract).where(Contract.student_id == s.id).order_by(Contract.created_at.desc()).limit(1)
     )).scalar_one_or_none()
     team = list((await ctx.db.execute(
-        select(MentorAssignment).where(MentorAssignment.student_id == s.id, MentorAssignment.is_active == True)  # noqa: E712
+        select(MentorAssignment).where(MentorAssignment.student_id == s.id, active_member())
     )).scalars().all())
-    names = await staff_names(ctx, {a.mentor_id for a in team} | ({contract.mzk_manager_id} if contract else set()))
+    # МЗК — из команды; договор — запасной источник (как карточка в CRM, endpoints/students.py).
+    mzk_id = next((a.mentor_id for a in team if getattr(a.role, "value", a.role) == "mzk"), None) \
+        or (contract.mzk_manager_id if contract else None)
+    names = await staff_names(ctx, {a.mentor_id for a in team} | ({mzk_id} if mzk_id else set()))
     roadmap = (await ctx.db.execute(
         select(Roadmap).where(Roadmap.student_id == s.id, Roadmap.status == "active").limit(1)
     )).scalar_one_or_none()
@@ -220,8 +226,7 @@ async def get_student_profile(ctx: ToolContext, p: StudentParams) -> ToolResult:
         has_portal=s.user_id is not None, telegram_linked=s.telegram_linked_at is not None,
         pipeline_status=contract.pipeline_status if contract else None,
         contract_number=contract.number if contract else None,
-        mzk_manager=staff_ref(ctx, user_id=contract.mzk_manager_id, name=names.get(contract.mzk_manager_id))
-        if contract and contract.mzk_manager_id else None,
+        mzk_manager=staff_ref(ctx, user_id=mzk_id, name=names.get(mzk_id)) if mzk_id else None,
         roadmap=f"{roadmap.country_name or ''} {roadmap.degree} {roadmap.year}".strip() if roadmap else None,
     )
     profile["team"] = [row(role=a.role, mentor=staff_ref(ctx, user_id=a.mentor_id, name=names.get(a.mentor_id)),

@@ -1,6 +1,8 @@
 """query_metric — подсчёты через семантический слой (semantic.py), без SQL от модели."""
 from __future__ import annotations
 
+import uuid
+
 import re
 
 from datetime import date
@@ -59,12 +61,14 @@ async def _resolve_people(ctx: ToolContext, metric: semantic.Metric, filters: di
     labels: dict[str, str] = {}
     for key, raw in filters.items():
         dim = metric.dim(key)
-        if dim.match not in ("person", "student"):
+        if dim.match not in ("person", "student", "responsible"):
             continue
         values = raw if isinstance(raw, list) else [raw]
+        if len(values) == 1 and str(values[0]).strip().lower() in semantic.NONE_VALUES:
+            continue  # «не указан» — фильтр IS NULL, искать человека не нужно
         found_ids, names = [], []
         for v in values:
-            if dim.match == "person":
+            if dim.match in ("person", "responsible"):
                 user = await resolve_staff(ctx, str(v))
                 if user is None:
                     raise ToolError(f"{key}: не указан сотрудник")
@@ -77,6 +81,27 @@ async def _resolve_people(ctx: ToolContext, metric: semantic.Metric, filters: di
         ids[key] = found_ids
         labels[key] = ", ".join(names)
     return ids, labels
+
+
+async def _platform_inputs(ctx: ToolContext, metric: semantic.Metric, filters: dict, group_by: list[str],
+                           ids: dict) -> dict:
+    """То, что платформа считает в Python, — тем же кодом (services/platform_query), а не своей копией в SQL."""
+    from app.services.platform_query.students import responsible_student_ids, status_by_student
+
+    sets: dict[str, list[str]] = {}
+    for key in filters:
+        if metric.dim(key).match == "responsible":
+            found = await responsible_student_ids(ctx.db, [uuid.UUID(i) for i in ids.get(key, [])])
+            if ctx.scope is not None:
+                found &= set(ctx.scope)
+            sets[key] = [str(i) for i in found]
+    joins: dict[str, str] = {}
+    needs_status = any(semantic.WORK_STATUS in metric.joins.get(j, "")
+                       for k in list(filters) + list(group_by) for j in metric.dim(k).joins)
+    if needs_status:
+        statuses = await status_by_student(ctx.db, ctx.scope)
+        joins["work_status"] = semantic.work_status_values(statuses)
+    return {"student_sets": sets, "runtime_joins": joins}
 
 
 async def _expand(ctx: ToolContext, metric: semantic.Metric, built: semantic.BuiltQuery, rows: list[dict], p,
@@ -94,13 +119,14 @@ async def _expand(ctx: ToolContext, metric: semantic.Metric, built: semantic.Bui
     who: list[dict] = []
     if metric.key == "mentor_load" and ids.get("mentor"):
         from app.models.mentor_assignment import MentorAssignment
+        from app.services.platform_query.team import active_member
         from app.models.student import Student
         from sqlalchemy import select
 
         from app.services.assistant.scope import apply_scope
 
         q = (select(Student, MentorAssignment.role).join(MentorAssignment, MentorAssignment.student_id == Student.id)
-             .where(MentorAssignment.mentor_id.in_(ids["mentor"]), MentorAssignment.is_active == True,  # noqa: E712
+             .where(MentorAssignment.mentor_id.in_(ids["mentor"]), active_member(),
                     Student.is_archived == False))  # noqa: E712
         if p.filters.get("role"):
             q = q.where(MentorAssignment.role == p.filters["role"])
@@ -161,7 +187,7 @@ def is_junk(dim, value) -> bool:
     Страна — всё, что не каноническое название (синонимы уже сведены country_sql). Другие текстовые разрезы —
     одна буква/цифра или несколько значений в одном поле («Малайзия потом Италия», «Италия & Корея»).
     """
-    if value in (None, "") or dim.values or dim.kind != "text" or dim.match not in ("eq", "ilike"):
+    if value in (None, "") or dim.values or dim.kind != "text" or dim.match not in ("eq", "ilike", "country_any"):
         return False
     text = str(value).strip()
     if dim.key in ("country", "roadmap_country"):
@@ -283,8 +309,17 @@ def _summary(ctx: ToolContext, built: semantic.BuiltQuery, rows: list[dict], ove
             return ctx.pseudo.label_for("student", v)
         return ctx.pseudo.scrub_value(v)
 
-    out: dict = {"разрез": dim.title, "первые": [{"значение": label(r.get(key)), "сколько": r.get("value")}
-                                                 for r in known[:3]]}
+    share = overall is not None and overall > 0 and _is_count(built)
+
+    def item(r: dict) -> dict:
+        d = {"значение": label(r.get(key)), "сколько": r.get("value")}
+        if share:
+            d["доля"] = _pct(r.get("value"), overall)  # «какой процент…» — ответ из этой доли, сам не считай
+        return d
+
+    out: dict = {"разрез": dim.title, "первые": [item(r) for r in known[:3]]}
+    if 3 < len(known) <= 15:
+        out["остальные"] = [item(r) for r in known[3:]]
     if overall is not None:
         out["всего"] = overall
         parts = sum(float(r.get("value") or 0) for r in rows)
@@ -316,12 +351,15 @@ async def query_metric(ctx: ToolContext, p: QueryMetricParams) -> ToolResult:
     ids, labels = await _resolve_people(ctx, metric, filters)
     # Ментор (видит только своих учеников) спрашивает про другого сотрудника — честное «не видно», а не «0».
     if ctx.scope is not None and getattr(ctx.user.role, "value", ctx.user.role) == "mentor":
-        others = [v for k, vs in ids.items() if metric.dim(k).match == "person" for v in vs if v != str(ctx.user.id)]
+        others = [v for k, vs in ids.items() if metric.dim(k).match in ("person", "responsible")
+                  for v in vs if v != str(ctx.user.id)]
         if others:
             raise ToolError(FOREIGN_STAFF)
+    runtime = await _platform_inputs(ctx, metric, filters, p.group_by, ids)
     built = semantic.build_query(
         metric, agg=p.agg, group_by=p.group_by, filters=filters, period=p.period, date_from=p.date_from,
-        date_to=p.date_to, show=p.show, top_n=(semantic.MAX_TOP_N if p.show == "table" and p.top_n == 20 else p.top_n), resolved_ids=ids, resolved_labels=labels,
+        date_to=p.date_to, show=p.show, top_n=(semantic.MAX_TOP_N if p.show == "table" and p.top_n == 20 else p.top_n),
+        resolved_ids=ids, resolved_labels=labels, **runtime,
     )
     columns, rows, total, truncated, checked = await sql_tool.execute(
         built.sql, user=ctx.user, grants=ctx.grants, scope=ctx.scope, max_rows=semantic.MAX_TOP_N,
@@ -337,7 +375,7 @@ async def query_metric(ctx: ToolContext, p: QueryMetricParams) -> ToolResult:
         # а строки за пределами top_n тоже входят во «Всего».
         whole = semantic.build_query(
             metric, agg=p.agg, group_by=[], filters=filters, period=p.period, date_from=p.date_from,
-            date_to=p.date_to, show="number", top_n=1, resolved_ids=ids, resolved_labels=labels,
+            date_to=p.date_to, show="number", top_n=1, resolved_ids=ids, resolved_labels=labels, **runtime,
         )
         _, whole_rows, _, _, _ = await sql_tool.execute(
             whole.sql, user=ctx.user, grants=ctx.grants, scope=ctx.scope, max_rows=1)

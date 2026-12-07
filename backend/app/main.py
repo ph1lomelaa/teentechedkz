@@ -8,10 +8,13 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
+from app.core.log_filters import WebSocketQueryFilter
 from app.api.v1.router import api_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+for logger_name in ("uvicorn.access", "uvicorn.error"):
+    logging.getLogger(logger_name).addFilter(WebSocketQueryFilter())
 
 
 def _init_sentry() -> None:
@@ -241,6 +244,27 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         },
         headers=_cors_headers_for(request) or None,
     )
+
+
+# OAuth-метаданные по стандартным корневым адресам (RFC 8414 / RFC 9728) — для MCP-клиентов Claude.
+# На проде Caddy должен проксировать /.well-known/oauth-* на бэкенд (иначе их отдаст фронт).
+@app.get("/.well-known/oauth-authorization-server")
+@app.get("/.well-known/oauth-authorization-server/api/v1/oauth")
+@app.get("/.well-known/openid-configuration/api/v1/oauth")
+async def well_known_oauth():
+    from app.api.v1.endpoints import mcp
+
+    mcp._enabled()
+    return mcp.auth_server_metadata()
+
+
+@app.get("/.well-known/oauth-protected-resource")
+@app.get("/.well-known/oauth-protected-resource/api/v1/mcp")
+async def well_known_resource():
+    from app.api.v1.endpoints import mcp
+
+    mcp._enabled()
+    return mcp.protected_resource_metadata()
 
 
 @app.get("/health")

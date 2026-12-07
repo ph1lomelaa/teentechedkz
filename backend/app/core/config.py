@@ -147,11 +147,13 @@ class Settings(BaseSettings):
     # ИИ-ассистент платформы (план 30.11.2026). Выключен по умолчанию. В проде
     # не включать до заключения юриста по закону РК о ПДн (docs/ASSISTANT_LEGAL.md).
     AI_ASSISTANT_ENABLED: bool = False
-    # Модель полного режима (сложные вопросы, каскад). По умолчанию та же дешёвая Luna: бюджет ~$10/мес.
-    # План docs/PLAN_ASSISTANT_NANO_2026-11-30.md; модели выбрать по оценке (scripts/assistant_eval.py).
-    AI_ASSISTANT_MODEL: str = "gpt-6-luna"
-    # Дешёвая модель для простых вопросов (режим small). Пусто — всё идёт старшей моделью.
-    AI_ASSISTANT_SMALL_MODEL: str = "gpt-6-luna"
+    # Модель ответов. 04.12.2026 решение: Terra — Luna при 18 инструментах путала путь
+    # (~$0.005 за вопрос, в бюджет $10 входит 1000+ вопросов). Luna — сводки и конспекты.
+    AI_ASSISTANT_MODEL: str = "gpt-6.1-terra"
+    # Глубина рассуждений модели ответов (none|minimal|low|medium); пусто — по умолчанию модели.
+    AI_ASSISTANT_REASONING: str = "low"
+    # Дешёвая модель для простых вопросов (режим small). Пусто — всё идёт моделью ответов.
+    AI_ASSISTANT_SMALL_MODEL: str = ""
     # Глубина рассуждений дешёвой модели (none|minimal|low|medium); пусто — по умолчанию модели.
     AI_ASSISTANT_SMALL_REASONING: str = "low"
     AI_ASSISTANT_SMALL_MAX_STEPS: int = 4
@@ -180,7 +182,13 @@ class Settings(BaseSettings):
     AI_ASSISTANT_MONTHLY_BUDGET_USD: float = 10.0
     # Цены за 1M токенов (USD): {"model": {"in": .., "cached": .., "out": ..}}.
     # Пусто — стоимость не считается и месячный бюджет не срабатывает.
-    AI_ASSISTANT_PRICES: dict[str, dict[str, float]] = {}
+    # Без цен месячный лимит не считается (так было на проде до 04.12.2026).
+    # developers.openai.com/api/docs/pricing, сверено 30.11.2026.
+    AI_ASSISTANT_PRICES: dict[str, dict[str, float]] = {
+        "gpt-6-luna": {"in": 0.10, "cached": 0.01, "out": 0.50},
+        "gpt-6.1-terra": {"in": 1.00, "cached": 0.05, "out": 5.00},
+        "text-embedding-3-small": {"in": 0.02, "out": 0.0},
+    }
     # Тексты Telegram-чатов доступны ассистенту только при включённом флаге.
     AI_ASSISTANT_TELEGRAM_CONTENT_ENABLED: bool = False
     # Кто может выгружать результаты в Excel/CSV.
@@ -195,6 +203,14 @@ class Settings(BaseSettings):
     ASSISTANT_DATABASE_URL: str = ""
     # Пароль роли tte_assistant_ro, миграция 149 ставит его при создании роли.
     ASSISTANT_DB_PASSWORD: str = ""
+    # MCP: Claude (claude.ai, Claude Desktop) читает платформу от имени сотрудника — /api/v1/mcp, вход через
+    # OAuth платформы. Данные уходят в Anthropic без псевдонимов: включать только после заключения юриста.
+    MCP_ENABLED: bool = False
+    # Публичный адрес сайта (https://teenteched.kz); пусто — FRONTEND_URL.
+    MCP_PUBLIC_URL: str = ""
+    MCP_ACCESS_TOKEN_MINUTES: int = 60
+    MCP_REFRESH_TOKEN_DAYS: int = 30
+    MCP_CALLS_PER_MINUTE: int = 30
 
     # Observability — Sentry. Пусто => выключено (в dev обычно и не нужно).
     SENTRY_DSN: str = ""

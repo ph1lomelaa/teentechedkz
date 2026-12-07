@@ -14,6 +14,7 @@ from sqlalchemy import exists, func, or_, select
 
 from app.core.permissions import Action
 from app.models.mentor_assignment import MentorAssignment
+from app.services.platform_query.team import active_member
 from app.models.student import Student
 from app.models.student_task import StudentTask
 from app.models.telegram_chat import TelegramChat
@@ -176,7 +177,8 @@ class RecordParams(BaseModel):
     ref: str = Field(description="Метка (S1 — ученик, U2 — сотрудник, N1 — имя из вопроса), id или имя")
     sections: list[str] | None = Field(
         None, description="Только эти разделы. Ученик: profile, roadmap, tasks, applications, universities, "
-                          "portfolio, meetings, messages, finance. Сотрудник: load, students, tasks, chats. Пусто — все.")
+                          "portfolio, meetings, messages, finance, confidential. Сотрудник: load, students, tasks, "
+                          "chats. Пусто — все (кроме confidential).")
 
 
 @tool("get_record",
@@ -236,6 +238,8 @@ async def _student_record(ctx: ToolContext, ref: str, want: set[str]) -> ToolRes
         sections["messages"] = await _sub(ctx, "get_last_messages", student=label, limit=3)
     if want and "finance" in want or not want and ctx.can("finance", Action.view):
         sections["finance"] = await _sub(ctx, "contract_summary", student=label)
+    if "confidential" in want:
+        sections["confidential"] = await _sub(ctx, "get_confidential_notes", student=label)
     res = ToolResult(rows=[row(ref=label, kind="ученик", link=f"/workspace/students/{s.id}")], total_rows=1,
                      sources=[{"type": "student", "id": str(s.id)}])
     res.extra["sections"] = sections
@@ -265,7 +269,7 @@ async def _staff_record(ctx: ToolContext, ref: str, want: set[str]) -> ToolResul
     if on("load") or on("students"):
         q = (select(MentorAssignment.role, Student)
              .join(Student, Student.id == MentorAssignment.student_id)
-             .where(MentorAssignment.mentor_id == u.id, MentorAssignment.is_active == True,  # noqa: E712
+             .where(MentorAssignment.mentor_id == u.id, active_member(),
                     Student.is_archived == False))  # noqa: E712
         q = apply_scope(q, MentorAssignment.student_id, ctx.scope)
         items = (await ctx.db.execute(q.order_by(Student.full_name))).all()
@@ -280,9 +284,24 @@ async def _staff_record(ctx: ToolContext, ref: str, want: set[str]) -> ToolResul
         for st_id in seen:
             st = next(x for _, x in items if x.id == st_id)
             years[st.intake_year or "не указан"] = years.get(st.intake_year or "не указан", 0) + 1
-        sections["load"] = {"students_total": len(seen), "по_году_поступления": years,
+        # «Сколько учеников у человека» — как фильтр «Ответственный» общей базы: команда плюс подтверждённые
+        # связи из Notion (services/platform_query), а не только назначения.
+        from app.services.platform_query.students import responsible_student_ids
+
+        everyone = await responsible_student_ids(ctx.db, [u.id])
+        if ctx.scope is not None:
+            everyone &= set(ctx.scope)
+        if everyone:
+            active = set((await ctx.db.execute(select(Student.id).where(
+                Student.id.in_(everyone), Student.is_archived == False))).scalars())  # noqa: E712
+        else:
+            active = set()
+        notion_only = len(active - seen)
+        sections["load"] = {"students_total": len(active), "по_году_поступления": years,
                             "в_роли": {f"{SPECIALTY_RU.get(k, k)} ментор" if k != "mzk" else "МЗК": n
                                        for k, n in by_role.items()}}
+        if notion_only:
+            sections["load"]["из_Notion_без_роли_в_команде"] = notion_only
         if ctx.scope is not None:
             sections["load"]["note"] = "только ученики, которых видит пользователь"
         if on("students"):
@@ -313,8 +332,8 @@ async def _staff_record(ctx: ToolContext, ref: str, want: set[str]) -> ToolResul
     res = ToolResult(rows=[row(ref=label, kind="сотрудник", about=staff_subtitle(u))], total_rows=1)
     res.extra["sections"] = sections
     hint = ("Начни с того, кто это: роль и специализации из «about» (например, «ведущий ментор и ментор по "
-            "портфолио»). Разбивку учеников сотрудника (по странам, годам) — query_metric metric=students "
-            f"filters={{lead_mentor: {label}}} group_by=[…].")
+            "портфолио»). students_total — все его ученики, как фильтр «Ответственный» в общей базе. Разбивку "
+            f"(по странам, годам, статусам) — query_metric metric=students filters={{responsible: {label}}} group_by=[…].")
     if ctx.scope is not None:
         hint += (" Пользователь видит только своих учеников: числа выше — только среди них. Если сотрудник чужой, "
                  "скажите, что его учеников целиком вам не видно, а не «у него 0».")

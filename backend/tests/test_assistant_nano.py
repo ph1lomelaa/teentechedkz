@@ -91,7 +91,8 @@ def test_every_metric_and_dimension_builds_valid_sql():
     for m in semantic.metrics().values():
         for d in m.dimensions:
             ids = {d.key: [str(uuid.uuid4())]} if d.match in ("person", "student") else {}
-            built = semantic.build_query(m, group_by=[d.key], filters={d.key: _filter_value(d)}, resolved_ids=ids,
+            built = semantic.build_query(m, group_by=[d.key] if d.groupable else [], filters={d.key: _filter_value(d)},
+                                         resolved_ids=ids, student_sets={d.key: [str(uuid.uuid4())]},
                                          period="last_month" if m.time_column else None)
             assert validate_sql(built.sql) and _views_in(built.sql) <= VIEW_NAMES, built.sql
             count += 1
@@ -113,8 +114,9 @@ def test_metric_view_columns_exist():
     for m in semantic.metrics().values():
         for d in m.dimensions:
             ids = {d.key: [str(uuid.uuid4())]} if d.match in ("person", "student") else {}
-            sql = semantic.build_query(m, group_by=[d.key], filters={d.key: _filter_value(d)}, resolved_ids=ids,
-                                       show="table").sql
+            sql = semantic.build_query(m, group_by=[d.key] if d.groupable else [], filters={d.key: _filter_value(d)},
+                                       resolved_ids=ids, student_sets={d.key: [str(uuid.uuid4())]},
+                                       show="table" if d.groupable else "number").sql
             tree = sqlglot.parse_one(sql, read="postgres")
             aliases = {t.alias_or_name: t.name for t in tree.find_all(exp.Table)}
             for col in tree.find_all(exp.Column):

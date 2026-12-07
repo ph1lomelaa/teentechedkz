@@ -476,6 +476,15 @@ RULES: tuple[Rule, ...] = (
     Rule("assistant", _M, frozenset({UserRole.admin, UserRole.academic_head}),
          extra_rules=("Очередь поправок и их подтверждение — api/v1/endpoints/assistant.py:325",)),
 
+    # v3 (04.12.2026): Claude через MCP — читает платформу с правами самого человека; ПДн уходят в Anthropic
+    # без псевдонимов, поэтому по умолчанию только руководителям, остальным — через «Права доступа».
+    Rule("assistant_mcp", _V, frozenset({UserRole.admin, UserRole.academic_head}),
+         extra_rules=("Выключен флагом MCP_ENABLED — api/v1/endpoints/mcp.py:65",
+                      "Инструменты и скоуп — как у ассистента — api/v1/endpoints/mcp.py:382")),
+    # 07.12.2026: изменения через Claude — черновик + подтверждение в чате, тем же API и правами, что руками.
+    Rule("assistant_mcp", _E, frozenset({UserRole.admin, UserRole.academic_head}),
+         extra_rules=("Черновик и подтверждение — services/mcp_platform.py:271, services/mcp_platform.py:313",)),
+
     # ---------------------------------------------------------------- интеграции
     Rule("sync", _M, STAFF,
          extra_rules=("Запуск синхронизации вынесен в отдельное правило sync/create — sync.py:63",)),

@@ -87,7 +87,8 @@ export function useAssistantChat(initialThreadId: string | null = null, allowed 
     setContext([])
     uploads.clear()
     setPending({ text: question, attachments: files, context: items })
-    setLive({ text: '', status: 'Думаю…', progress: null, displays: [] })
+    // Пока ответ готовится — только точки, без «Думаю…» и названий шагов (просьба команды 04.12.2026).
+    setLive({ text: '', status: null, progress: null, displays: [] })
     const controller = new AbortController()
     abortRef.current = controller
     let titled = false
@@ -107,14 +108,14 @@ export function useAssistantChat(initialThreadId: string | null = null, allowed 
               case 'delta':
                 return { ...cur, text: cur.text + event.text, status: null }
               case 'tool':
-                return { ...cur, status: event.text }
+                return cur
               case 'display':
                 return { ...cur, displays: [...cur.displays, event.markdown] }
               case 'status':
-                // Повторная попытка в полном режиме: прошлую не показываем.
-                return { ...cur, status: event.text, displays: [], text: '' }
+                return cur
               case 'progress':
-                return { ...cur, status: event.text, progress: { done: event.done, total: event.total } }
+                // Длинные сводки (Telegram) — только полоска прогресса, без текста.
+                return { ...cur, progress: { done: event.done, total: event.total } }
               case 'job':
                 return { ...cur, status: event.text }
               case 'export':

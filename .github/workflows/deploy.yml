@@ -134,6 +134,19 @@ jobs:
           python backend/tests/e2e_finance_notion_sync.py
           python -m pytest backend/tests/test_finance_desk.py backend/tests/test_finance_documents.py backend/tests/test_finance_mail.py backend/tests/test_finance_originals.py backend/tests/test_staff_join.py backend/tests/test_finance_offers.py backend/tests/test_finance_payments.py backend/tests/test_finance_mail_matrix.py backend/tests/test_finance_debts.py backend/tests/test_finance_refunds.py backend/tests/test_finance_reports.py backend/tests/test_finance_view_only.py backend/tests/test_finance_offer_no_deadline.py backend/tests/test_notion_assignments.py backend/tests/test_stage_materials.py backend/tests/test_contract_documents.py backend/tests/test_contract_discovery.py -q
 
+      # Ассистент считает учеников так же, как экран «Ученики»; MCP для Claude — OAuth и права пользователя.
+      - name: Assistant matches the students screen + MCP
+        env:
+          ASSISTANT_TEST_DATABASE_URL: postgresql+asyncpg://tte:tte@127.0.0.1:5432/tte_assistant_ci
+          ASSISTANT_TEST_RO_DATABASE_URL: postgresql+asyncpg://tte_assistant_ro:ci_assistant_ro@127.0.0.1:5432/tte_assistant_ci
+          DATABASE_URL: postgresql+asyncpg://tte:tte@127.0.0.1:5432/tte_assistant_ci
+          ASSISTANT_DB_PASSWORD: ci_assistant_ro
+        run: |
+          PGPASSWORD=tte psql -h localhost -U tte -d postgres -c 'CREATE DATABASE tte_assistant_ci;'
+          PGPASSWORD=tte psql -h localhost -U tte -d tte_assistant_ci -c 'CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE EXTENSION IF NOT EXISTS pg_trgm;'
+          (cd backend && python -m app.core.bootstrap_db)
+          python -m pytest backend/tests/test_assistant_matches_platform.py backend/tests/test_mcp.py -q
+
       - name: Live E2E (auth + role access matrix + telegram)
         working-directory: backend
         env:

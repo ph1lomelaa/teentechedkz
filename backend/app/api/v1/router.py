@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     assistant,
+    mcp,
     auth,
     audit,
     users,
@@ -137,3 +138,4 @@ api_router.include_router(student_universities.router)
 api_router.include_router(learner_tasks.router)
 api_router.include_router(portfolio_workflow.router)
 api_router.include_router(assistant.router)
+api_router.include_router(mcp.router)

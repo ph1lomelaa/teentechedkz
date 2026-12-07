@@ -269,65 +269,78 @@ async def run_turn(db: AsyncSession, user: User, thread: AssistantThread, questi
         spend(small_model, route.usage)
 
     # v2: набор инструментов не зависит от темы — модель всегда видит все общие инструменты.
-    tools_for_model = router.model_tools(all_tools)
+    tools_for_model = router.model_tools(all_tools, user)
     small_tools = []
     # С вложениями (фото, документы) — старшая модель: дешёвой тяжело с длинным текстом и картинками.
     if small_model and not route.full and not files and not has_selection:
         small_tools = tools_for_model
     mode = "small" if small_tools else "full"
 
-    final: Attempt
-    reason: str | None = None
-    retry_hint: str | None = None
+    from app.services.assistant import verify
+
+    def full_instructions() -> str:
+        return prompts.system_prompt(
+            platform_map=build_platform_map(visible_views(grants, user)), today=today_text, user_role=role,
+            actions_enabled=settings.AI_ASSISTANT_ACTIONS_ENABLED,
+        )
+
+    def judge(att: Attempt) -> tuple[str | None, str | None]:
+        """Причина повторить попытку: технический сбой или ответ не по сути (verify)."""
+        if not settings.AI_ASSISTANT_CASCADE_ENABLED:
+            return None, None
+        why = cascade_reason(att, route.topic, pseudo)
+        if why:
+            return why, None
+        issue = verify.check(question, pseudo.restore(att.text), mentions, pseudo, has_display=bool(att.displays))
+        return (issue[0], issue[1]) if issue else (None, None)
+
+    # Ответ не стримится по кускам: сначала проверка, потом пользователь видит готовый текст.
+    # Повтор идёт тихо — без «Уточняю ответ…» и без стирания уже показанного.
     if mode == "small":
         instructions = prompts.small_prompt(
             topic_map=build_topic_map(route.topic, set(router.TOPICS[route.topic]["views"] or ()) & visible_views(grants, user)),
             today=today_text, user_role=role, examples=[e for e in similar if e["score"] >= 0.55][:3],
         )
-        attempt = await _agent_loop(
+        first_attempt = await _agent_loop(
             ctx, model=small_model, mode="small", instructions=instructions,
             items=[*history, {"role": "user", "content": user_input}], tools=small_tools,
             max_steps=settings.AI_ASSISTANT_SMALL_MAX_STEPS, cache_key=f"assistant:small:{route.topic}:{role}",
             live=False,
         )
-        spend(small_model, attempt.usage)
-        reason = cascade_reason(attempt, route.topic, pseudo) if settings.AI_ASSISTANT_CASCADE_ENABLED else None
-        if not reason and settings.AI_ASSISTANT_CASCADE_ENABLED:
-            # Проверка по смыслу: «не нашёл», хотя сервер распознал человека; жаргон; «сколько» без числа.
-            from app.services.assistant import verify
-
-            issue = verify.check(question, pseudo.restore(attempt.text), mentions, pseudo,
-                                 has_display=bool(attempt.displays))
-            if issue:
-                reason, retry_hint = issue
-        if reason:
-            logger.info("assistant cascade: %s (topic=%s)", reason, route.topic)
-            await emit({"type": "status", "text": "Уточняю ответ…"})
-        else:
-            final = attempt
-            text = pseudo.restore_text(attempt.text)
-            if not NO_ACCESS_RE.search(text):
-                for shown in attempt.displays:
-                    await emit({"type": "display", "markdown": shown})
-            if text:
-                await emit({"type": "delta", "text": text})
-    if mode == "full" or reason:
+        spend(small_model, first_attempt.usage)
+    else:
+        first_attempt = await _agent_loop(
+            ctx, model=settings.AI_ASSISTANT_MODEL, mode="full", instructions=full_instructions(),
+            items=[*history, {"role": "user", "content": user_input}], tools=tools_for_model,
+            max_steps=settings.AI_ASSISTANT_MAX_STEPS, cache_key=f"assistant:{role}", live=False,
+        )
+        spend(settings.AI_ASSISTANT_MODEL, first_attempt.usage)
+    final = first_attempt
+    reason, retry_hint = judge(first_attempt)
+    if reason:
+        logger.info("assistant retry: %s (topic=%s, mode=%s)", reason, route.topic, mode)
+        retry_input = user_input
         if retry_hint:
             note = f"\n\n[Проверка ответа сервером: {retry_hint}]"
-            user_input = user_input + note if isinstance(user_input, str) else \
+            retry_input = user_input + note if isinstance(user_input, str) else \
                 [*user_input, {"type": "input_text", "text": note}]
-        instructions = prompts.system_prompt(
-            platform_map=build_platform_map(visible_views(grants, user)), today=today_text, user_role=role,
-            actions_enabled=settings.AI_ASSISTANT_ACTIONS_ENABLED,
+        retry_model = settings.AI_ASSISTANT_FALLBACK_MODEL or settings.AI_ASSISTANT_MODEL
+        retry = await _agent_loop(
+            ctx, model=retry_model, mode="full", instructions=full_instructions(),
+            items=[*history, {"role": "user", "content": retry_input}], tools=tools_for_model,
+            max_steps=settings.AI_ASSISTANT_MAX_STEPS, cache_key=f"assistant:{role}", live=False,
         )
-        full_model = (settings.AI_ASSISTANT_FALLBACK_MODEL if reason and settings.AI_ASSISTANT_FALLBACK_MODEL
-                      else settings.AI_ASSISTANT_MODEL)
-        final = await _agent_loop(
-            ctx, model=full_model, mode="full", instructions=instructions,
-            items=[*history, {"role": "user", "content": user_input}], tools=tools_for_model,
-            max_steps=settings.AI_ASSISTANT_MAX_STEPS, cache_key=f"assistant:{role}", live=True,
-        )
-        spend(full_model, final.usage)
+        spend(retry_model, retry.usage)
+        # Повтор не всегда лучше: если и он «пустой», а первая попытка что-то показала — оставляем первую.
+        if retry.text or retry.displays or not (first_attempt.text or first_attempt.displays):
+            final = retry
+
+    shown_text = pseudo.restore_text(final.text)
+    if not NO_ACCESS_RE.search(shown_text):
+        for shown in final.displays:
+            await emit({"type": "display", "markdown": shown})
+    if shown_text:
+        await emit({"type": "delta", "text": shown_text})
 
     raw_text = final.text
     if not raw_text and not final.displays:

@@ -25,6 +25,8 @@ from app.services.assistant.periods import PRESETS, resolve_period
 from app.services.assistant.registry import ToolError
 
 MAX_GROUP_BY = 2
+# Значение фильтра «не указан»: «кто без ведущего ментора / без страны / без МЗК».
+NONE_VALUES = {"none", "null", "нет", "не указан", "не указано", "не указана", "без", "пусто", "empty"}
 MAX_TOP_N = 50
 TODAY = "{today}"  # подставляется датой «сегодня» в часовом поясе компании
 
@@ -39,13 +41,16 @@ class Dimension:
     joins: tuple[str, ...] = ()
     # Закрытый список значений; None — свободный текст.
     values: tuple[str, ...] | None = None
-    # eq | ilike | person | student | bool | int
+    # eq | ilike | person | student | bool | int | responsible (человек → его ученики по правилу
+    # общей базы) | country_any (заявка в эту страну, как фильтр «Страна» общей базы)
     match: str = "eq"
     # Выражение для группировки, если отличается от фильтра (имя вместо id).
     label_sql: str | None = None
     # text | month | day | year — для сортировки по времени.
     kind: str = "text"
     hint: str = ""
+    # Только фильтр: по нему нельзя группировать.
+    groupable: bool = True
 
     @property
     def group_sql(self) -> str:
@@ -144,10 +149,29 @@ SYNONYMS: dict[str, dict[str, str]] = {
 
 
 # Страна в заявках пишется вручную и вразнобой — словарь синонимов общий со всей платформой.
+from app.services.platform_query.team import active_member_sql as TEAM_SQL  # noqa: E402,N812
 from app.services.student_countries import COUNTRY_ALIASES, canonical_country, country_sql  # noqa: E402,F401
 
 
-@lru_cache(maxsize=1)
+WORK_STATUS = "{work_status}"
+
+
+def work_status_values(statuses: dict) -> str:
+    """Производная таблица ws(student_id, pipeline_status) из словаря статусов."""
+    rows = [f"({lit(str(sid))}::uuid, {lit(str(st))})" for sid, st in statuses.items()
+            if re.fullmatch(r"[a-z_]+", str(st))]
+    if not rows:
+        return "(SELECT NULL::uuid AS student_id, NULL::text AS pipeline_status WHERE FALSE) ws"
+    return f"(VALUES {', '.join(rows)}) AS ws(student_id, pipeline_status)"
+
+
+@lru_cache(maxsize=4)
+def _team_names(role: str) -> str:
+    """Имена участников команды ученика в роли — подзапросом, без размножения строк списка."""
+    return (f"(SELECT string_agg(DISTINCT st.name, ', ') FROM mentor_assignments tm JOIN staff st ON st.id = tm.mentor_id "
+            f"WHERE tm.student_id = s.id AND tm.role = '{role}' AND {TEAM_SQL('tm')})")
+
+
 def metrics() -> dict[str, Metric]:
     closed_tasks = "('done', 'accepted', 'cancelled')"
     m: dict[str, Metric] = {}
@@ -165,25 +189,36 @@ def metrics() -> dict[str, Metric]:
             "primary_country": "LEFT JOIN LATERAL (SELECT a.country FROM applications a WHERE a.student_id = s.id "
                                "AND COALESCE(a.country, '') <> '' ORDER BY a.is_primary DESC NULLS LAST, a.id "
                                "LIMIT 1) pc ON TRUE",
-            "lead": "LEFT JOIN mentor_assignments ma ON ma.student_id = s.id AND ma.role = 'lead' AND ma.is_active",
+            # Команда ученика — как фильтр «Ответственный» в общей базе (endpoints/students.py):
+            # активное назначение с человеком, без плейсхолдеров «required». МЗК — тоже из команды,
+            # а не из договора: на проде 04.12.2026 в договоре МЗК был у 85 из 224 учеников 2027.
+            "lead": f"LEFT JOIN mentor_assignments ma ON ma.student_id = s.id AND ma.role = 'lead' AND {TEAM_SQL('ma')}",
             "lead_staff": "LEFT JOIN staff lm ON lm.id = ma.mentor_id",
-            "mzk_staff": "LEFT JOIN staff mz ON mz.id = c.mzk_manager_id",
+            "mzk": f"LEFT JOIN mentor_assignments mza ON mza.student_id = s.id AND mza.role = 'mzk' AND {TEAM_SQL('mza')}",
+            "mzk_staff": "LEFT JOIN staff mz ON mz.id = mza.mentor_id",
+            # Статус работы как в колонке «Статус» общей базы (Notion → иначе договор) — считается
+            # в Python (platform_query.students.status_by_student) и подставляется списком VALUES.
+            "work_status": "LEFT JOIN " + WORK_STATUS + " ON ws.student_id = s.id",
         },
         dimensions=(
             Dimension("intake_year", "Год поступления", "s.intake_year", match="int", kind="year"),
             Dimension("intake_season", "Сезон", "s.intake_season", values=_enum("students", "intake_season")),
             Dimension("degree_level", "Уровень", "s.degree_level", values=_enum("students", "degree_level")),
             Dimension("city", "Город", "s.city", match="ilike"),
-            Dimension("country", "Страна", country_sql("pc.country"), joins=("primary_country",), match="ilike",
-                      hint="по умолчанию для «по странам»: страна основной заявки"),
+            Dimension("country", "Страна", "s.id", joins=("primary_country",), match="country_any",
+                      label_sql=country_sql("pc.country"),
+                      hint="фильтр — любая заявка в страну (как в общей базе); разбивка — по основной заявке"),
             Dimension("roadmap_country", "Страна роадмапа", "r.country_name", joins=("roadmap",), match="ilike",
                       hint="только если прямо спросили про роадмап"),
-            Dimension("pipeline_status", "Статус договора", "c.pipeline_status", joins=("contract",),
-                      values=_enum("contracts", "pipeline_status")),
+            Dimension("pipeline_status", "Статус", "COALESCE(ws.pipeline_status, 'no_status')",
+                      joins=("work_status",), values=_enum("contracts", "pipeline_status"),
+                      hint="статус работы, как в общей базе"),
+            Dimension("responsible", "Ответственный", "s.id", match="responsible", groupable=False,
+                      hint="«ученики <человека>» в любой роли — как фильтр «Ответственный» в общей базе"),
             Dimension("lead_mentor", "Ведущий ментор", "ma.mentor_id", joins=("lead", "lead_staff"),
                       match="person", label_sql="lm.name"),
-            Dimension("mzk_manager", "МЗК", "c.mzk_manager_id", joins=("contract", "mzk_staff"),
-                      match="person", label_sql="mz.name"),
+            Dimension("mzk_manager", "МЗК", "mza.mentor_id", joins=("mzk", "mzk_staff"),
+                      match="person", label_sql="mz.name", hint="МЗК из команды ученика, как в общей базе"),
             Dimension("archived", "В архиве", "s.is_archived", match="bool"),
             Dimension("has_portal", "Есть кабинет", "s.has_portal", match="bool"),
             Dimension("telegram_linked", "Telegram привязан", "s.telegram_linked", match="bool"),
@@ -192,8 +227,10 @@ def metrics() -> dict[str, Metric]:
         defaults={"archived": "false"},
         permission=("students", Action.view),
         list_columns=(("s.id", "student_id", ""), ("s.full_name", "student", "Ученик"),
-                      ("s.intake_year", "intake_year", "Год"), ("s.city", "city", "Город")),
-        list_order="s.full_name",
+                      ("s.intake_year", "intake_year", "Год"),
+                      (country_sql("pc.country"), "country", "Страна"),
+                      (_team_names("mzk"), "mzk_manager", "МЗК"), (_team_names("lead"), "lead_mentor", "Ведущий ментор")),
+        list_order="s.full_name", list_joins=("primary_country",),
     )
 
     m["contracts"] = Metric(
@@ -202,13 +239,15 @@ def metrics() -> dict[str, Metric]:
         aggregates={"count": ("count(DISTINCT c.id)", "Договоров")}, default_agg="count",
         time_column="c.signed_date", time_title="подписаны", time_kind="date",
         joins={"student": "JOIN students s ON s.id = c.student_id",
-               "mzk_staff": "LEFT JOIN staff mz ON mz.id = c.mzk_manager_id"},
+               "mzk": f"LEFT JOIN mentor_assignments mza ON mza.student_id = c.student_id AND mza.role = 'mzk' "
+                      f"AND {TEAM_SQL('mza')}",
+               "mzk_staff": "LEFT JOIN staff mz ON mz.id = mza.mentor_id"},
         dimensions=(
             Dimension("pipeline_status", "Статус договора", "c.pipeline_status",
                       values=_enum("contracts", "pipeline_status")),
             Dimension("contract_type", "Тип договора", "c.contract_type"),
-            Dimension("mzk_manager", "МЗК", "c.mzk_manager_id", joins=("mzk_staff",), match="person",
-                      label_sql="mz.name"),
+            Dimension("mzk_manager", "МЗК", "mza.mentor_id", joins=("mzk", "mzk_staff"), match="person",
+                      label_sql="mz.name", hint="МЗК из команды ученика, как в общей базе"),
             Dimension("signed_month", "Месяц подписания", _month("c.signed_date", "date"), kind="month"),
             Dimension("intake_year", "Год поступления", "s.intake_year", joins=("student",), match="int",
                       kind="year"),
@@ -439,7 +478,7 @@ def metrics() -> dict[str, Metric]:
         key="mentor_load", title="Нагрузка менторов", view="mentor_assignments", alias="ma",
         description="сколько учеников у ментора по активным назначениям",
         aggregates={"students": ("count(DISTINCT ma.student_id)", "Учеников")}, default_agg="students",
-        base_where=("ma.is_active",),
+        base_where=(TEAM_SQL("ma"),),
         joins={"mentor_staff": "LEFT JOIN staff ms ON ms.id = ma.mentor_id"},
         dimensions=(
             Dimension("mentor", "Ментор", "ma.mentor_id", joins=("mentor_staff",), match="person", label_sql="ms.name"),
@@ -516,7 +555,8 @@ def build_query(metric: Metric, *, agg: str | None = None, group_by: list[str] |
                 filters: dict | None = None, period: str | None = None, date_from: date | None = None,
                 date_to: date | None = None, show: str = "number", top_n: int = 20,
                 resolved_ids: dict[str, list[str]] | None = None, resolved_labels: dict[str, str] | None = None,
-                today: date | None = None) -> BuiltQuery:
+                today: date | None = None, student_sets: dict[str, list[str]] | None = None,
+                runtime_joins: dict[str, str] | None = None) -> BuiltQuery:
     """SELECT по описанию метрики. resolved_ids — UUID для фильтров person/student (их разрешает инструмент)."""
     from app.services.assistant.tools.common import today as _today
 
@@ -525,6 +565,8 @@ def build_query(metric: Metric, *, agg: str | None = None, group_by: list[str] |
     filters = dict(filters or {})
     resolved_ids = resolved_ids or {}
     resolved_labels = resolved_labels or {}
+    student_sets = student_sets or {}
+    runtime_joins = runtime_joins or {}
     if len(group_by) > MAX_GROUP_BY:
         raise ToolError(f"Не больше {MAX_GROUP_BY} разрезов group_by")
     if show not in ("number", "table", "list"):
@@ -560,6 +602,16 @@ def build_query(metric: Metric, *, agg: str | None = None, group_by: list[str] |
         values = [v for v in values if v is not None and str(v).strip() != ""]
         if not values:
             continue
+        if len(values) == 1 and str(values[0]).strip().lower() in NONE_VALUES and dim.match not in ("bool", "int"):
+            if dim.match == "country_any":
+                where.append(f"{expr} NOT IN (SELECT xa.student_id FROM applications xa WHERE "
+                             f"{country_sql('xa.country')} IS NOT NULL)")
+            elif dim.match == "responsible":
+                raise ToolError("responsible: укажите человека; «без ведущего / без МЗК» — lead_mentor / mzk_manager = none")
+            else:
+                where.append(f"NULLIF(({expr})::text, '') IS NULL")
+            filters_text.append(f"{dim.title}: не указан")
+            continue
         if dim.match == "bool":
             flag = _bool(values[0])
             where.append(f"({expr}) IS {'TRUE' if flag else 'NOT TRUE'}")
@@ -572,6 +624,16 @@ def build_query(metric: Metric, *, agg: str | None = None, group_by: list[str] |
                 raise ToolError(f"{dim.key}: ожидается число") from e
             where.append(f"{expr} IN ({', '.join(str(n) for n in nums)})")
             filters_text.append(f"{dim.title}: {', '.join(str(n) for n in nums)}")
+        elif dim.match == "responsible":
+            ids = [str(uuid.UUID(str(i))) for i in student_sets.get(key, [])]
+            where.append(f"{expr} IN ({', '.join(lit(i) + '::uuid' for i in ids)})" if ids else "FALSE")
+            filters_text.append(f"{dim.title}: {resolved_labels.get(key) or ', '.join(map(str, values))}")
+        elif dim.match == "country_any":
+            wanted = sorted({canonical_country(re.sub(r"[%_\\]", "", str(v))) for v in values} - {""})
+            if wanted:
+                where.append(f"{expr} IN (SELECT xa.student_id FROM applications xa WHERE "
+                             f"{country_sql('xa.country')} IN ({', '.join(lit(w) for w in wanted)}))")
+                filters_text.append(f"{dim.title}: {', '.join(wanted)}")
         elif dim.match in ("person", "student"):
             ids = resolved_ids.get(key)
             if not ids:
@@ -634,15 +696,23 @@ def build_query(metric: Metric, *, agg: str | None = None, group_by: list[str] |
     agg_sql = metric.aggregates[agg][0]
     group_dims = [metric.dim(k) for k in group_by]
     for d in group_dims:
+        if not d.groupable:
+            raise ToolError(f"По «{d.key}» можно только фильтровать, не группировать")
         need(d)
     if show == "list":
         for j in metric.list_joins:
             if j not in joins:
                 joins.append(j)
 
+    def join_sql(j: str) -> str:
+        sql_j = metric.joins[j]
+        if WORK_STATUS in sql_j:
+            sql_j = sql_j.replace(WORK_STATUS, runtime_joins.get("work_status") or work_status_values({}))
+        return sql_j
+
     from_sql = f"{metric.view} {a}"
     if joins:
-        from_sql += " " + " ".join(metric.joins[j] for j in joins)
+        from_sql += " " + " ".join(join_sql(j) for j in joins)
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
 
     if show == "number":
@@ -664,7 +734,15 @@ def build_query(metric: Metric, *, agg: str | None = None, group_by: list[str] |
     else:
         cols = ", ".join(f"{c[0]} AS {c[1]}" for c in metric.list_columns)
         order_expr = metric.list_order
-        sql = (f"SELECT {cols} FROM {from_sql}{where_sql} ORDER BY {order_expr} LIMIT {top_n}")
+        filter_joins = [j for j in joins if j not in metric.list_joins]
+        if filter_joins:
+            # Фильтр через команду (МЗК, ментор) может дать строку на каждое назначение —
+            # отбираем id подзапросом, чтобы ученик с двумя МЗК не шёл в списке дважды.
+            list_from = f"{metric.view} {a}" + "".join(" " + join_sql(j) for j in metric.list_joins)
+            sql = (f"SELECT {cols} FROM {list_from} WHERE {a}.id IN (SELECT {a}.id FROM {from_sql}{where_sql}) "
+                   f"ORDER BY {order_expr} LIMIT {top_n}")
+        else:
+            sql = f"SELECT {cols} FROM {from_sql}{where_sql} ORDER BY {order_expr} LIMIT {top_n}"
 
     from app.services.assistant.sql_tool import validate_sql
 

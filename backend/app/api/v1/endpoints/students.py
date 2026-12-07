@@ -34,6 +34,7 @@ from app.services import contract_finance
 from app.core.config import settings
 from app.services.student_work_status import load_work_statuses, resolve_work_status
 from app.services.people_facets import build_people_index
+from app.services.platform_query.students import country_students, responsible_condition
 from app.services.student_countries import (
     application_country_expr, canonical_country, is_known_country, primary_country_by_student,
 )
@@ -746,11 +747,7 @@ async def list_students(
     selected_countries = csv(countries) or ([country] if country else [])
     if selected_countries:
         # Точное совпадение канонического названия — то же, что считает /facets.
-        wanted = {canonical_country(value) for value in selected_countries}
-        by_country = select(Application.student_id).where(application_country_expr().in_(wanted))
-        if country_primary_only:
-            by_country = by_country.where(Application.is_primary == True)  # noqa: E712
-        query = query.where(Student.id.in_(by_country))
+        query = query.where(Student.id.in_(country_students(selected_countries, country_primary_only)))
 
     selected_services = enums(service_types or service_type, ServiceType)
     if selected_services:
@@ -774,26 +771,8 @@ async def list_students(
             user_ids = [uuid.UUID(value) for value in ids]
         except ValueError:
             raise HTTPException(status_code=422, detail="Invalid responsible ID")
-        by_person = select(MentorAssignment.student_id).where(
-            MentorAssignment.is_active == True,  # noqa: E712
-            MentorAssignment.mentor_id.is_not(None),
-            MentorAssignment.assignment_status != "required")
-        if names and roles and not user_ids:
-            by_person = by_person.where(False)
-        if user_ids:
-            by_person = by_person.where(MentorAssignment.mentor_id.in_(user_ids))
-        if roles:
-            by_person = by_person.where(MentorAssignment.role.in_(roles))
-        named_ids = set()
-        # Only confirmed person links extend account searches into Notion.
-        for user_id in user_ids:
-            named_ids.update(people.linked_user_students.get(user_id, set()))
-        if roles:
-            named_ids = set()  # Free-text Notion roles are not team-role evidence.
-        for name in names if not roles else []:
-            named_ids.update(people.mentor_students.get(name, set()))
-            named_ids.update(people.manager_students.get(name, set()))
-        query = query.where(or_(Student.id.in_(by_person), Student.id.in_(named_ids)))
+        # Правило «Ответственного» общее с ассистентом и MCP (services/platform_query).
+        query = query.where(responsible_condition(people, user_ids, roles, names))
     elif responsible_names:
         named_ids = set()
         for name in csv(responsible_names):

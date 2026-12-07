@@ -42,23 +42,40 @@ def short_name(name: str) -> str:
     words = name.split()
     if len(words) >= 3 and _PATRONYMIC.search(words[-1]):
         words = words[:-1]
+    # «АМИРОВА АЙСУЛУ» (так заведено в базе) → «Амирова Айсулу»: иначе падеж ломает слово («АМИРОВой»).
+    words = [w[:1] + w[1:].lower() if len(w) > 1 and w.isalpha() and w.isupper() else w for w in words]
     return " ".join(words)
 
 
 # После этих слов имя — в родительном падеже: «у Инары», «нагрузку Инары», «ученики Инары», «задачи Инары».
 # («ученик S5» в единственном числе — приложение, имя в именительном; его не трогаем.)
 _GENITIVE_RE = re.compile(r"(\b(?:[Уу]|[Оо]т|[Дд]ля|[Бб]ез|[Дд]о|[Кк]роме|[Нн]агрузк[уаи]|[Уу]ченик(?:и|ов|ам)|"
-                          r"[Зз]адач[иа]?|[Пп]росрочк[иу]|[Вв]стреч[иу]?|[Кк]арточк[уаи]|[Кк]оманд[уаы])\s+)"
+                          r"[Зз]адач[иа]?|[Пп]росрочк[иу]|[Вв]стреч[иу]?|[Кк]арточк[уаи]|[Кк]оманд[уаы])\s+"
+                          r"(?:(?:менеджера|ментора|МЗК|сотрудника|сотрудницы|куратора)\s+)?)"
                           r"\b([SUPN]\d{1,5})\b")
 _FEM_SURNAME = re.compile(r"(?:ова|ева|ёва|ина|ына|ская|цкая)$", re.IGNORECASE)
 _MASC_SURNAME = re.compile(r"(?:ов|ев|ёв|ин|ын|ский|цкий)$", re.IGNORECASE)
 
 
-def _gen_word(w: str, gender: str | None) -> str:
+_STRONG_SURNAME = re.compile(r"(?:ова|ева|ёва|ская|цкая|ов|ев|ёв|ский|цкий)$", re.IGNORECASE)
+
+
+def _surname_index(words: list[str]) -> int | None:
+    """Какое слово — фамилия. «-ова/-ев/-ская» надёжнее «-ина/-ин»: Мадина, Карина, Алина — имена."""
+    for i, w in enumerate(words):
+        if _STRONG_SURNAME.search(w):
+            return i
+    for i, w in enumerate(words):
+        if _FEM_SURNAME.search(w) or _MASC_SURNAME.search(w):
+            return i
+    return None
+
+
+def _gen_word(w: str, gender: str | None, surname: bool = True) -> str:
     low = w.lower()
-    if _FEM_SURNAME.search(low):
+    if surname and _FEM_SURNAME.search(low):
         return w[:-2] + "ой" if low.endswith(("ская", "цкая")) else w[:-1] + "ой"
-    if _MASC_SURNAME.search(low):
+    if surname and _MASC_SURNAME.search(low):
         return w[:-2] + "ого" if low.endswith(("ский", "цкий")) else w + "а"
     if low.endswith("а"):
         return w[:-1] + ("и" if low[-2:-1] in "гкхжшщч" else "ы")
@@ -77,11 +94,12 @@ def genitive(name: str) -> str:
     words = name.split()
     if not words or any(not w.isalpha() for w in words):
         return name
-    gender = "f" if any(_FEM_SURNAME.search(w) for w in words) else (
-        "m" if any(_MASC_SURNAME.search(w) for w in words) else None)
+    idx = _surname_index(words)
+    sur = words[idx] if idx is not None else ""
+    gender = "f" if sur and _FEM_SURNAME.search(sur) else ("m" if sur and _MASC_SURNAME.search(sur) else None)
     if gender is None and len(words) > 1:
         return name
-    return " ".join(_gen_word(w, gender) for w in words)
+    return " ".join(_gen_word(w, gender, surname=(i == idx)) for i, w in enumerate(words))
 
 
 def _norm(word: str) -> str:
@@ -112,6 +130,14 @@ class Pseudonymizer:
         key = (kind, str(ref_id) if ref_id is not None else _norm(name))
         if key in self._index:
             return self._index[key]
+        if ref_id is None and name and kind in ("staff", "student"):
+            # Имя без id (колонка «МЗК» в списке) — тот же человек, что уже получил метку по id:
+            # иначе модель видит U2 в фильтре и U5 в строках и решает, что это разные люди.
+            same = _norm(name)
+            for label, entry in self.entries.items():
+                if entry.get("kind") == kind and _norm(entry.get("name") or "") == same:
+                    self._index[key] = label
+                    return label
         prefix = _KIND_PREFIX[kind]
         n = self.counters.get(prefix, 0) + 1
         self.counters[prefix] = n

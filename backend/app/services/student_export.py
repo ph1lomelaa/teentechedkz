@@ -28,8 +28,13 @@ STATUS_LABELS = {
 }
 
 
+DEGREE_LABELS = {"undergraduate": "Бакалавр", "masters": "Магистр", "foundation": "Foundation", "found_ug": "Found+UG"}
+
+
 def display_export_value(key, row):
     value = str(row.get(key, "") or "")
+    if key == "degree_level":
+        return DEGREE_LABELS.get(value, value)
     return STATUS_LABELS.get(value, value) if key in {"crm_status", "effective_status"} else value
 
 
@@ -56,6 +61,48 @@ COLUMNS = {
     "mzk": "МЗК",
     "mentors": "Менторы",
 }
+# Договоры и акты (страница /acts): правило покрытия — services/act_coverage.py, данные — services/acts_export.py.
+ACTS_COLUMNS = {
+    "acts_closure": "Закрытие актами", "acts_contract": "Договор TrustMe", "acts_services_total": "Услуг в договоре",
+    "acts_services_closed": "Закрыто актами", "acts_percent": "% закрыто", "acts_ready": "Актов готово",
+    "acts_drafts": "Черновиков актов", "acts_sent": "Актов отправлено", "acts_last_date": "Последний акт",
+    "acts_last_sent": "Последняя отправка акта", "acts_recipient": "Кому отправлен акт",
+    "acts_by_service": "Акты по каждой услуге",
+}
+COLUMNS.update(ACTS_COLUMNS)
+ACTS_PRESET = ("full_name", "effective_status", "intake_year", "mzk", "mentors", "acts_closure", "acts_contract",
+               "acts_services_total", "acts_services_closed", "acts_percent", "acts_sent", "acts_last_sent",
+               "acts_recipient", "acts_by_service")
+
+
+def service_columns() -> dict[str, str]:
+    """«Акты по каждой услуге» разворачивается в столбец на услугу: act:<ключ> → «Акт: <услуга>»."""
+    from app.services.act_coverage import SERVICE_COLUMNS, SERVICE_LABELS
+
+    return {f"act:{key}": f"Акт: {SERVICE_LABELS[key]}" for key in SERVICE_COLUMNS}
+
+
+def expand_columns(columns: list[str]) -> list[str]:
+    out: list[str] = []
+    for key in columns:
+        out.extend(service_columns() if key == "acts_by_service" else [key])
+    return out
+
+
+def uses_acts(columns: list[str]) -> bool:
+    return any(key in ACTS_COLUMNS or key.startswith("act:") for key in columns)
+
+
+def column_title(key: str) -> str:
+    return COLUMNS.get(key) or service_columns().get(key, key)
+
+
+# Цвет ячейки акта — в той же мягкой палитре, что статусы.
+ACT_FILLS = (("Отправлен", "DCEFE0"), ("Создан", "FBE2CB"), ("Не создан", "F7D8D7"),
+             ("Все услуги закрыты", "DCEFE0"), ("Частично", "FBE2CB"), ("Ни одного акта", "F7D8D7"),
+             ("Нет договора", "EEECE4"))
+
+
 DEFAULT_COLUMNS = ("full_name", "intake_year", "effective_status", "notion_status", "crm_status", "status_review", "mzk", "mentors", "notion_mentors", "student_url")
 
 
@@ -249,13 +296,14 @@ def serialize_rows(
     delimiter: str = ";", bom: bool = True, total_row: bool = False,
     parameters: dict[str, str] | None = None,
     split_by: str = "none",
+    extra_sheets: list[tuple[str, list[str], list[list]]] | None = None,
 ) -> bytes:
     if file_format in {"csv", "tsv"}:
         if file_format == "tsv":
             delimiter, bom = "\t", False
         output = io.StringIO(newline="")
         writer = csv.writer(output, delimiter=delimiter)
-        writer.writerow([COLUMNS[key] for key in columns])
+        writer.writerow([column_title(key) for key in columns])
         writer.writerows([safe_cell(display_export_value(key, row)) for key in columns] for row in rows)
         return (b"\xef\xbb\xbf" if bom else b"") + output.getvalue().encode("utf-8")
     if split_by not in {"none", "intake_year", "notion_status", "mzk"}:
@@ -282,6 +330,8 @@ def serialize_rows(
         sheet = workbook.active if index == 0 else workbook.create_sheet()
         sheet.title = safe_name
         _write_student_sheet(sheet, sheet_rows, columns, total_row)
+    for name, headers, sheet_rows in extra_sheets or []:
+        _write_plain_sheet(workbook.create_sheet(name[:31]), headers, sheet_rows)
     params_sheet = workbook.create_sheet("Параметры")
     params_sheet.append(["Параметр", "Значение"])
     from openpyxl.styles import Font, PatternFill
@@ -300,10 +350,36 @@ def serialize_rows(
     return output.getvalue()
 
 
+def _write_plain_sheet(sheet, headers: list[str], rows: list[list]) -> None:
+    """Дополнительный лист в том же виде, что «Студенты»: бежевая шапка, без сетки, фильтр, «Итого» жирным."""
+    from openpyxl.styles import Alignment, Font, PatternFill
+    sheet.append(headers)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True, color="17170F")
+        cell.fill = PatternFill("solid", fgColor="EEECE4")
+        cell.alignment = Alignment(vertical="top", wrap_text=True)
+    for row in rows:
+        sheet.append([safe_xlsx_cell(v) if isinstance(v, str) else v for v in row])
+        for cell in sheet[sheet.max_row]:
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            text = str(cell.value or "")
+            color = next((c for prefix, c in ACT_FILLS if text.startswith(prefix)), None)
+            if color and cell.column > 1:
+                cell.fill = PatternFill("solid", fgColor=color)
+        if str(row[0] if row else "").startswith("Итого"):
+            for cell in sheet[sheet.max_row]:
+                cell.font = Font(bold=True)
+    sheet.sheet_view.showGridLines = False
+    sheet.freeze_panes = "B2"
+    sheet.auto_filter.ref = sheet.dimensions
+    for column in sheet.columns:
+        sheet.column_dimensions[column[0].column_letter].width = min(48, max(12, max(len(str(c.value or "")) for c in column[:200]) + 2))
+
+
 def _write_student_sheet(sheet, rows: list[dict[str, str]], columns: list[str], total_row: bool) -> None:
     from openpyxl.styles import Font, PatternFill, Alignment
     header_fill = PatternFill("solid", fgColor="EEECE4")
-    sheet.append([COLUMNS[key] for key in columns])
+    sheet.append([column_title(key) for key in columns])
     for cell in sheet[1]:
         cell.font = Font(bold=True, color="17170F")
         cell.fill = header_fill
@@ -318,6 +394,12 @@ def _write_student_sheet(sheet, rows: list[dict[str, str]], columns: list[str], 
             color = "DCEFE0" if "активная работа" in status else "FBE2CB" if "виз" in status or "ожид" in status else "F7D8D7" if "возврат" in status or "пропал" in status else "D6EAEE" if "поступ" in status else None
             if color:
                 status_cell.fill = PatternFill("solid", fgColor=color)
+        for index, key in enumerate(columns):
+            if key == "acts_closure" or key.startswith("act:"):
+                cell = sheet.cell(sheet.max_row, index + 1)
+                color = next((c for prefix, c in ACT_FILLS if str(cell.value or "").startswith(prefix)), None)
+                if color:
+                    cell.fill = PatternFill("solid", fgColor=color)
     if total_row:
         sheet.append([f"Итого: {len(rows)} студентов", *[""] * max(0, len(columns) - 1)])
         for cell in sheet[sheet.max_row]:
@@ -328,5 +410,6 @@ def _write_student_sheet(sheet, rows: list[dict[str, str]], columns: list[str], 
     for column in sheet.columns:
         letter = column[0].column_letter
         key = columns[column[0].column - 1]
-        preferred = {"phone": 20, "full_name": 36, "student_id": 38, "student_url": 34, "status_review": 36}
+        preferred = {"phone": 20, "full_name": 36, "student_id": 38, "student_url": 34, "status_review": 36,
+                     **({key: 24} if key.startswith("act:") else {})}
         sheet.column_dimensions[letter].width = preferred.get(key, min(40, max(16, max(len(str(cell.value or "")) for cell in column) + 2)))

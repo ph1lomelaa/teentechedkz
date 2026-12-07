@@ -4,6 +4,7 @@ import { KeyRound } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { AccountAccessCard } from '@/components/auth/AccountAccessCard'
 import { CheckinSettingsCard } from '@/components/workspace/CheckinSettingsCard'
+import { ClaudeConnectionsCard } from '@/components/workspace/ClaudeConnectionsCard'
 
 export const WorkspaceProfilePage: React.FC = () => {
   const { user, hasRole } = useAuth()
@@ -27,6 +28,7 @@ export const WorkspaceProfilePage: React.FC = () => {
       </section>
       {hasRole('mentor', 'mzk_manager', 'academic_head') && <CheckinSettingsCard />}
       <AccountAccessCard colorPrefix="w" />
+      <ClaudeConnectionsCard />
       <section className="rounded-panel border border-w-line bg-w-panel p-4">
         <h2 className="flex items-center gap-2 text-sm font-bold text-w-ink"><KeyRound className="h-4 w-4" /> Пароль</h2>
         <p className="mt-1 text-sm text-w-muted">Если помните текущий пароль, его можно сменить в любой момент. Для забытого пароля запросите ссылку выше.</p>

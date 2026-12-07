@@ -47,10 +47,22 @@ PAUSE = 0.3
 FACT_FIELDS = ('student_name', 'customer_name', 'customer_id', 'student_id_number', 'customer_email')
 
 
+def drop_archived_twins(rows):
+    """Архивная карточка, у которой есть активный двойник с тем же ФИО, — пустой дубль: договор к ней не
+    привязываем и «тёзкой» её не считаем. 04.12.2026 из-за такого дубля №496 (Мурат Алинур) висел
+    в «На проверку» с «В базе несколько студентов с таким ФИО». Архивные без двойника (старые клиенты) остаются."""
+    from app.services.contract_discovery import same_person
+
+    active = [name for _, name, _, archived in rows if not archived and name]
+    return [(sid, name, phone) for sid, name, phone, archived in rows
+            if not (archived and name and any(same_person(name, other) for other in active))]
+
+
 async def load_people(db):
     """Карточки и родители — простыми записями: откат после конфликта их не сбросит."""
+    rows = (await db.execute(select(Student.id, Student.full_name, Student.phone, Student.is_archived))).all()
     students = [SimpleNamespace(id=sid, full_name=name, phone=phone or '') for sid, name, phone in
-                (await db.execute(select(Student.id, Student.full_name, Student.phone))).all()]
+                drop_archived_twins(rows)]
     guardians = defaultdict(list)
     for sid, name, phone, iin in (await db.execute(select(Guardian.student_id, Guardian.full_name, Guardian.phone, Guardian.iin_encrypted))).all():
         try:

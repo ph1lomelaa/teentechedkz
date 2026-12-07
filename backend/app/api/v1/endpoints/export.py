@@ -20,7 +20,8 @@ from app.models.notion_snapshot import NotionSnapshot
 from app.models.mentor_assignment import MentorAssignment
 from app.models.telegram_chat import TelegramChat
 from app.models.telegram_chat_session import TelegramChatSession
-from app.services.student_export import COLUMNS, DEFAULT_COLUMNS, make_rows, serialize_rows, display_export_value
+from app.services.student_export import (COLUMNS, DEFAULT_COLUMNS, column_title, display_export_value, expand_columns,
+                                         make_rows, serialize_rows, uses_acts)
 from app.services.excel_export import export_student_card
 
 router = APIRouter(prefix="/export", tags=["export"])
@@ -74,6 +75,18 @@ async def _export_rows(
     )
 
 
+async def with_acts(db, current_user, rows: list[dict], columns: list[str], sheets: bool):
+    """Столбцы и листы «Договоры и акты» — только если их выбрали (иначе экспорт как был)."""
+    if not (uses_acts(columns) or sheets):
+        return rows, None
+    from app.services.acts_export import acts_data, acts_sheets, enrich_rows
+
+    ids = [uuid.UUID(r["student_id"]) for r in rows if r.get("student_id")]
+    table, acts = await acts_data(db, current_user, ids)
+    enrich_rows(rows, table, acts)
+    return rows, (acts_sheets(table, acts) if sheets else None)
+
+
 def _validate_columns(columns: list[str] | None) -> list[str]:
     selected = columns or list(DEFAULT_COLUMNS)
     if not selected or len(selected) > len(COLUMNS) or len(set(selected)) != len(selected) or any(key not in COLUMNS for key in selected):
@@ -116,6 +129,7 @@ async def export_all_students(
     lead_mentors: list[str] = Query(default=[]),
     responsible_role: str | None = None,
     responsible_name: str | None = None,
+    acts_sheets: bool = False,
 ):
     require_access(current_user, "export", Action.manage)
     if format not in {"xlsx", "csv", "tsv"}:
@@ -146,7 +160,8 @@ async def export_all_students(
         *( ["Расходятся статусы Notion и CRM"] if only_status_mismatch or dataset == "status_mismatch" else [] ),
         *( [f"Ответственный: {responsible_role} · {responsible_name}"] if responsible_role and responsible_name else [] ),
     ]
-    content = serialize_rows(rows, selected_columns, format, delimiter=delimiter, bom=bom, total_row=total_row, split_by=split_by,
+    rows, extra = await with_acts(db, current_user, rows, selected_columns, acts_sheets and format == "xlsx")
+    content = serialize_rows(rows, expand_columns(selected_columns), format, extra_sheets=extra, delimiter=delimiter, bom=bom, total_row=total_row, split_by=split_by,
                             parameters={"Кто выгрузил": current_user.name, "Когда": datetime.now().astimezone().isoformat(timespec="seconds"),
                                         "Набор данных": dataset, "Условия": "; ".join(filters) if filters else "Вся база без фильтров",
                                         "Столбцы": ", ".join(COLUMNS[column] for column in selected_columns), "Разбиение на листы": split_by,
@@ -192,6 +207,7 @@ async def preview_student_export(
     only_active_notion: bool = False,
     only_status_mismatch: bool = False,
     search: str = "",
+    acts_sheets: bool = False,
 ):
     require_access(current_user, "export", Action.manage)
     selected_columns = _validate_columns(columns)
@@ -208,9 +224,14 @@ async def preview_student_export(
             name = row.get(split_by, "").strip() or f"Без {labels[split_by]}"
             grouped.setdefault(name, []).append(row)
     groups = sorted(grouped.items(), key=lambda item: (item[0].startswith("Без "), item[0].casefold()))
-    return {"count": len(rows), "columns": [COLUMNS[key] for key in selected_columns],
-            "rows": [{COLUMNS[key]: display_export_value(key, row) for key in selected_columns} for row in rows[:6]],
-            "groups": [{"name": name, "count": len(group_rows), "rows": [{COLUMNS[key]: display_export_value(key, row) for key in selected_columns} for row in group_rows[:6]]} for name, group_rows in groups]}
+    shown = expand_columns(selected_columns)
+    if uses_acts(shown):
+        # Превью — первые строки каждого листа: акты считаем только для них.
+        sample = {id(r) for r in rows[:6]} | {id(r) for _, g in groups for r in g[:6]}
+        await with_acts(db, current_user, [r for r in rows if id(r) in sample], shown, False)
+    return {"count": len(rows), "columns": [column_title(key) for key in shown],
+            "rows": [{column_title(key): display_export_value(key, row) for key in shown} for row in rows[:6]],
+            "groups": [{"name": name, "count": len(group_rows), "rows": [{column_title(key): display_export_value(key, row) for key in shown} for row in group_rows[:6]]} for name, group_rows in groups]}
 
 
 @router.get("/students/{student_id}")

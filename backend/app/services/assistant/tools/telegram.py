@@ -281,3 +281,42 @@ async def telegram_digest(ctx: ToolContext, p: DigestParams) -> ToolResult:
     if chat and not chat_has_student(res):
         res.extra["chat_note"] = "Чат не привязан к ученику платформы."
     return res
+
+
+# ---------------------------------------------------------------- telegram (один инструмент для модели)
+class TelegramParams(BaseModel):
+    mode: Literal["last", "unanswered", "digest"] = Field(
+        description="last — последние сообщения («что написал/ответили»); unanswered — чаты без ответа "
+                    "сотрудника; digest — сводка «о чём говорили / договорились / что сделать»")
+    student: str | None = Field(None, description="Ученик: метка S1, id или имя")
+    chat: str | None = Field(None, description="Чат без ученика — слова из названия")
+    who: Literal["any", "client", "staff"] = Field("any", description="last: client — ученик/родитель, staff — сотрудники")
+    limit: int = Field(10, description="last: сколько сообщений")
+    min_hours: int = Field(4, description="unanswered: сколько часов без ответа")
+    date_from: date | None = Field(None, description="digest: начало периода")
+    date_to: date | None = Field(None, description="digest: конец периода")
+    focus: str | None = Field(None, description="digest: акцент (оплаты, документы, проблемы)")
+
+
+@tool("telegram",
+      "Telegram-чаты учеников: mode=last — последние сообщения; mode=unanswered — кто ждёт ответа; "
+      "mode=digest — сводка переписки за период (по ученику, чату или всем).",
+      TelegramParams, permission=("telegram_chats", Action.view), source="telegram_message",
+      status_text="Смотрю Telegram-чаты…")
+async def telegram(ctx: ToolContext, p: TelegramParams) -> ToolResult:
+    from app.services.assistant.registry import get_tool, tool_allowed
+
+    if p.mode == "unanswered":
+        name, args = "unanswered_chats", {"min_hours": p.min_hours, "limit": 30}
+    elif p.mode == "last":
+        name, args = "get_last_messages", {"student": p.student, "chat": p.chat, "who": p.who, "limit": p.limit}
+    else:
+        name, args = "telegram_digest", {"student": p.student, "chat": p.chat, "date_from": p.date_from,
+                                         "date_to": p.date_to, "focus": p.focus}
+    t = get_tool(name)
+    if t is None or not tool_allowed(t, ctx.user, ctx.grants):
+        if p.mode != "unanswered" and not telegram_content_enabled(ctx.user):
+            raise ToolError("Тексты Telegram-переписки ассистенту сейчас не открыты. Можно узнать, какие чаты ждут "
+                            "ответа (mode=unanswered), или открыть чат в разделе «Чаты».")
+        raise ToolError("Нет доступа к Telegram-чатам у роли пользователя")
+    return await t.func(ctx, t.params(**args))

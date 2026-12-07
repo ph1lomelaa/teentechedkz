@@ -54,16 +54,21 @@ TOPICS: dict[str, dict] = {
 # которые покрываются общими (поиск ученика, профиль, заявки, список сотрудников, нагрузка…),
 # остаются в реестре для get_record/search_text, но модели не отдаются. Тема нужна только для
 # подбора примеров и подсказок.
+# Что видит модель: несколько общих инструментов вместо двух десятков узких (v3, 04.12.2026). Узкие
+# (overdue_tasks, contract_summary, list_meetings…) работают внутри get_record и метрик query_metric.
 MODEL_TOOLS: tuple[str, ...] = (
-    "find", "get_record", "query_metric", "describe_data", "run_sql", "search_text", "export_to_excel",
-    "get_last_messages", "unanswered_chats", "telegram_digest", "get_note", "list_meetings",
-    "overdue_tasks", "tasks_pending_review", "contract_summary", "debts_overview",
-    "get_confidential_notes", "read_attachment",
+    "find", "get_record", "query_metric", "describe_data", "search_text", "telegram", "export_to_excel",
+    "get_note", "read_attachment",
 )
+# run_sql модели не даём: 04.12.2026 она уходила в него за «процентом» и «кто без ментора» и считала статус
+# по договору, мимо правил общей базы. Для таких вопросов есть доля в разбивке и фильтр «не указан».
+ADMIN_TOOLS: tuple[str, ...] = ()
 
 
-def model_tools(all_tools: list) -> list:
-    return [t for t in all_tools if t.name in MODEL_TOOLS or t.kind == "action"]
+def model_tools(all_tools: list, user=None) -> list:
+    role = getattr(getattr(user, "role", None), "value", getattr(user, "role", None))
+    names = MODEL_TOOLS + (ADMIN_TOOLS if role == "admin" else ())
+    return [t for t in all_tools if t.name in names or t.kind == "action"]
 
 
 # Основа слова → тема. Ищется в нижнем регистре как подстрока.

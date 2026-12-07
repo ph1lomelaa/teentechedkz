@@ -79,6 +79,7 @@ const WorkspaceSecurityIncidentsPage = lazyRoute(() => import('@/pages/workspace
 const WorkspaceMzkQualityPage = lazyRoute(() => import('@/pages/workspace/WorkspaceMzkQualityPage').then((m) => ({ default: m.WorkspaceMzkQualityPage })))
 const WorkspaceMentorRewardsPage = lazyRoute(() => import('@/pages/workspace/WorkspaceMentorRewardsPage').then((m) => ({ default: m.WorkspaceMentorRewardsPage })))
 const WorkspaceMyRewardsPage = lazyRoute(() => import('@/pages/workspace/WorkspaceMyRewardsPage').then((m) => ({ default: m.WorkspaceMyRewardsPage })))
+const OAuthAuthorizePage = lazyRoute(() => import('@/pages/oauth/OAuthAuthorizePage').then((m) => ({ default: m.OAuthAuthorizePage })))
 const WorkspaceProfilePage = lazyRoute(() => import('@/pages/workspace/WorkspaceProfilePage').then((m) => ({ default: m.WorkspaceProfilePage })))
 // CRM-версии тех же админ-разделов (общие компоненты, токены ds-*).
 const AgreementsPage = lazyRoute(() => import('@/pages/AgreementsPage').then((m) => ({ default: m.AgreementsPage })))
@@ -520,6 +521,8 @@ function AppRoutes() {
         <Route key={path} path={path} element={<StudentLandingPage />} />
       ))}
       <Route path="/login" element={<LoginPage />} />
+      {/* Claude (MCP) просит доступ от имени сотрудника — вход платформы и «Разрешить». */}
+      <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />
       {/* Регистрация ровно одна — /join. Прежние адреса ведут на неё, а не
           отдают 404: ссылки на /apply и /register уже разошлись по перепискам
           и лендингам, и ломать их незачем.

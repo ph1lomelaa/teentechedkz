@@ -454,6 +454,9 @@ WHERE a.portfolio_student_id IS NULL"""),
 # таблица Base.metadata была либо во VIEWS[*].tables, либо здесь.
 EXCLUDED_TABLES: dict[str, str] = {
     "refresh_tokens": "токены сессий",
+    "oauth_clients": "служебные записи подключения Claude (MCP)",
+    "oauth_codes": "одноразовые коды входа Claude (MCP)",
+    "oauth_tokens": "токены подключения Claude (MCP)",
     "user_emails": "email-адреса",
     "university_credentials": "логины и пароли от порталов вузов",
     "trustme_contract_links": "ЭЦП: зашифрованный профиль клиента",
@@ -462,7 +465,7 @@ EXCLUDED_TABLES: dict[str, str] = {
     "permission_overrides": "настройка прав",
     "guardians": "контакты и ИИН родителей",
     "emergency_contacts": "контакты",
-    "confidential_notes": "текст зашифрован; через инструмент get_confidential_notes",
+    "confidential_notes": "текст зашифрован; через get_record(sections=[confidential])",
     "student_invites": "токены приглашений",
     "telegram_pairing_codes": "коды привязки",
     "telegram_invite_links": "ссылки-приглашения",

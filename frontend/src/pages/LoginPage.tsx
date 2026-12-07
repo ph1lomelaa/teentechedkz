@@ -7,6 +7,7 @@ import { ForgotPasswordForm } from '@/components/auth/ForgotPasswordForm'
 import { PasswordField } from '@/components/auth/PasswordField'
 import { authApi } from '@/api/auth'
 import { postLoginPath } from '@/lib/authRouting'
+import { takeOAuthReturn } from '@/api/mcp'
 
 export const LoginPage: React.FC = () => {
   const { login, setSession } = useAuth()
@@ -32,7 +33,7 @@ export const LoginPage: React.FC = () => {
     try {
       const data = await authApi.loginWithGoogle(credential)
       setSession(data.user, data.access_token)
-      navigate(postLoginPath(data.user), { replace: true })
+      navigate(takeOAuthReturn() ?? postLoginPath(data.user), { replace: true })
     } catch (err: unknown) {
       const axiosErr = err as {
         response?: { status?: number; headers?: Record<string, string>; data?: { detail?: string } }
@@ -60,7 +61,7 @@ export const LoginPage: React.FC = () => {
     setIsLoading(true)
     try {
       const user = await login(email, password)
-      navigate(postLoginPath(user), { replace: true })
+      navigate(takeOAuthReturn() ?? postLoginPath(user), { replace: true })
     } catch (err: unknown) {
       const axiosErr = err as {
         response?: { status?: number; headers?: Record<string, string>; data?: { detail?: string } }

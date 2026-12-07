@@ -133,3 +133,4 @@ from .trustme_contract import TrustMeContractLink, TrustMeDocument
 from .service_act import ServiceAct, ActMailAttempt
 from .finance_mail import FinanceMailDelivery, FinanceMailEvent
 from .assistant import AssistantThread, AssistantMessage, AssistantAction, AssistantExport, AssistantJob, AssistantDigest, AssistantUsage, AssistantExample, AssistantAttachment, AssistantMemory
+from .oauth import OAuthClient, OAuthCode, OAuthToken

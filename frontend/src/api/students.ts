@@ -93,6 +93,8 @@ export interface StudentExportOptions {
   lead_mentors?: string[]
   responsible_role?: string
   responsible_name?: string
+  /** Листы «Все акты», «Акты по статусам», «Акты по услугам» (только xlsx). */
+  acts_sheets?: boolean
   portal_access?: 'any' | 'yes' | 'no'
   active_chat?: 'any' | 'yes' | 'no'
   has_mzk?: 'any' | 'yes' | 'no'
@@ -231,7 +233,7 @@ export const studentsApi = {
       params.set('dataset', options.dataset)
       params.set('format', options.format)
       options.columns.forEach((column) => params.append('columns', column))
-      for (const key of ['require_portal_access', 'require_chat', 'require_mzk', 'require_mentor', 'only_active_notion', 'only_status_mismatch'] as const) {
+      for (const key of ['require_portal_access', 'require_chat', 'require_mzk', 'require_mentor', 'only_active_notion', 'only_status_mismatch', 'acts_sheets'] as const) {
         if (options[key]) params.set(key, 'true')
       }
       options.student_ids?.forEach((id) => params.append('student_ids', id))

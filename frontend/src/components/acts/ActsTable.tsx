@@ -10,6 +10,7 @@ import { DEGREE_LEVEL_LABELS, MENTOR_ROLE_LABELS, PIPELINE_STATUS_LABELS, type D
 import { getErrorMessage } from '@/lib/errorMessage'
 import { downloadBlob } from '@/lib/utils'
 import { recordNumber } from '@/components/students/contractPresentation'
+import { StudentExportDialog } from '@/components/students/StudentExportDialog'
 
 // Таблица «Договоры и акты» в виде «Пайплайна»: строка — студент, столбец —
 // услуга договора. Ячейка: акт отправлен / создан, не отправлен / не создан / —.
@@ -30,7 +31,8 @@ function readFields(): string[] | null {
 }
 
 export function ActsTable({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
-  const { user } = useAuth()
+  const { user, can } = useAuth()
+  const [exportOpen, setExportOpen] = useState(false)
   const mentor = user?.role === 'mentor'
   const table = useQuery({ queryKey: ['acts-table'], queryFn: actsApi.table, retry: false })
   const [search, setSearch] = useState('')
@@ -102,6 +104,11 @@ export function ActsTable({ selected, onSelect }: { selected: string | null; onS
     return { options: [...tally].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count), empty }
   }
 
+  const exportXlsx = useMutation({ retry: false, mutationFn: async () => {
+    const all = rows.length === (table.data?.rows.length ?? 0)
+    const day = new Date().toISOString().slice(0, 10)
+    downloadBlob(await actsApi.exportTable(all ? null : rows.map(r => r.student_id)), `Договоры и акты ${day}.xlsx`)
+  } })
   const download = useMutation({ mutationFn: async ({ id, name }: { id: string; name: string }) => downloadBlob(await actsApi.pdf(id), name), retry: false })
   const contractPdf = useMutation({ mutationFn: async ({ row, id }: { row: ActsTableRow; id: string }) =>
     downloadBlob(await actsApi.contractPdf(row.student_id, id), `Договор-${row.full_name}.pdf`), retry: false })
@@ -132,7 +139,7 @@ export function ActsTable({ selected, onSelect }: { selected: string | null; onS
   }
 
   const fields = [NAME, ...shown]
-  const error = download.error || contractPdf.error
+  const error = download.error || contractPdf.error || exportXlsx.error
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-2">
       {!mentor && <div role="group" aria-label="Чьи студенты" className="inline-flex rounded-ctl border border-p-line p-0.5 text-sm">
@@ -151,7 +158,13 @@ export function ActsTable({ selected, onSelect }: { selected: string | null; onS
     {table.isPending && <p role="status" className="text-sm text-p-muted">Загружаем договоры и акты…</p>}
     {table.error && <p role="alert" className="text-sm">{getErrorMessage(table.error, 'Не удалось загрузить таблицу')} <button className="underline" onClick={() => table.refetch()}>Повторить</button></p>}
     {error && <p role="alert" className="text-sm text-red-700">{getErrorMessage(error, 'Не удалось скачать PDF')}</p>}
-    {table.data && <p className="text-sm text-p-muted">Студентов: {rows.length}{rows.length !== table.data.rows.length ? ` из ${table.data.rows.length}` : ''}</p>}
+    {table.data && <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm text-p-muted">Студентов: {rows.length}{rows.length !== table.data.rows.length ? ` из ${table.data.rows.length}` : ''}</p>
+      <button type="button" disabled={!rows.length || exportXlsx.isPending} onClick={() => can('export', 'manage') ? setExportOpen(true) : exportXlsx.mutate()}
+        title="Excel: акты по каждой услуге и сводка по статусам — для учеников, видимых с текущими фильтрами"
+        className="h-8 rounded-ctl border border-p-line px-3 text-sm font-medium hover:border-p-text disabled:opacity-50">
+        {exportXlsx.isPending ? 'Готовим файл…' : 'Выгрузить в Excel'}</button>
+    </div>}
     {table.data && !!rows.length && <div className="overflow-x-auto rounded-panel border border-p-line bg-p-bg">
       <table className="min-w-max border-collapse text-left text-xs">
         <thead><tr className="bg-p-bg">{fields.map(field => <th key={field} className={`whitespace-nowrap border-b border-r border-p-line px-3 py-2 ${field === NAME ? 'sticky left-0 z-20 bg-p-bg' : ''} ${NUMERIC.has(field) ? 'text-right' : ''}`}>
@@ -176,6 +189,8 @@ export function ActsTable({ selected, onSelect }: { selected: string | null; onS
       </table>
     </div>}
     {table.data && !rows.length && <p className="text-sm text-p-muted">По выбранным условиям студентов нет.</p>}
+    {exportOpen && <StudentExportDialog open={exportOpen} onOpenChange={setExportOpen} preset="Договоры и акты"
+      currentView={{ studentIds: rows.map(r => r.student_id), label: 'Договоры и акты' }} />}
     <Sheet open={!!selected} onOpenChange={open => { if (!open) onSelect(null) }}>
       <SheetContent className="overflow-y-auto p-6 sm:!max-w-3xl">
         <SheetTitle className="pr-10 text-xl font-semibold">{selectedRow?.full_name ?? 'Студент'}</SheetTitle>

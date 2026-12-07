@@ -73,6 +73,13 @@ class Script:
         return resp
 
 
+def metric_count(script) -> float:
+    """Значение query_metric без разбивки, как его увидела модель (первый вызов инструмента)."""
+    out = tool_outputs(script.seen[1])[0]
+    body = json.loads(out[out.index("\n") + 1:out.rindex("</tool_data>")])
+    return body["rows"][0]["value"]
+
+
 def tool_outputs(items):
     return [i["output"] for i in items if i.get("type") == "function_call_output"]
 
@@ -107,8 +114,11 @@ async def _run(monkeypatch):
     from app.models.telegram_chat_session import TelegramChatSession
     from app.models.telegram_message import TelegramMessage
     from app.models.user import User, UserRole
-    from app.services.assistant import llm, sql_tool
+    from app.services.assistant import llm, router, sql_tool
 
+    # v3 не отдаёт модели run_sql и узкие инструменты, но они остались в реестре:
+    # здесь проверяется механика сервиса (обезличивание, обрезка, аудит), поэтому включаем их админу.
+    monkeypatch.setattr(router, "ADMIN_TOOLS", ("run_sql", "get_last_messages", "get_student_profile", "search_students"))
     engine = create_async_engine(URL)
     sessions = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
     monkeypatch.setattr(database, "engine", engine)
@@ -121,6 +131,8 @@ async def _run(monkeypatch):
     # Старые сценарии — полный режим (как до плана nano); small проверяется ниже.
     monkeypatch.setattr(settings, "AI_ASSISTANT_SMALL_MODEL", "")
     monkeypatch.setattr(settings, "AI_ASSISTANT_EXAMPLES_ENABLED", False)
+    # Сценарии ниже расписаны пошагово: проверка ответа с тихим повтором (v3) — в части C.
+    monkeypatch.setattr(settings, "AI_ASSISTANT_CASCADE_ENABLED", False)
 
     sfx = uuid.uuid4().hex[:6]
     year = 2100 + uuid.uuid4().int % 800  # уникальный год: подсчёты не зависят от прошлых прогонов
@@ -371,16 +383,16 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
         return script, evs
 
     args = {"metric": "students", "filters": {"intake_year": year}}
-    _, evs = await run_metric("admin", args)
-    assert "**Учеников: 2**" in evs[-1]["content"], evs[-1]
-    assert any(e["type"] == "display" for e in evs)
+    # Число без разбивки отдельной плашкой не печатается — его называет ответ модели; проверяем, что она получила.
+    script, evs = await run_metric("admin", args)
+    assert evs[-1]["type"] == "done" and metric_count(script) == 2, tool_outputs(script.seen[1])[0]
     script, evs = await run_metric("mentor", args)
-    assert "**Учеников: 1**" in evs[-1]["content"]
+    assert metric_count(script) == 1, tool_outputs(script.seen[1])[0]
     script, evs = await run_metric("mentor", {"metric": "payments"})
     assert "недоступна" in tool_outputs(script.seen[1])[0], "ментор не считает деньги"
-    _, evs = await run_metric("finance", {"metric": "payments", "filters": {"student": str(ids["s1"])},
-                                          "period": "this_month"})
-    assert "150 000 KZT" in evs[-1]["content"], evs[-1]["content"]
+    script, evs = await run_metric("finance", {"metric": "payments", "filters": {"student": str(ids["s1"])},
+                                               "period": "this_month"})
+    assert metric_count(script) == 150000, tool_outputs(script.seen[1])[0]
     # Список с обрезкой: строка «Показано N из M» добавляет сервер, даже если модель молчит.
     th = (await client.post("/api/v1/assistant/threads")).json()
     script = Script([metric_call({"metric": "students", "filters": {"intake_year": year}, "show": "list", "top_n": 1}),
@@ -393,6 +405,7 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
     assert "Нурланова" not in sent and "Ахметов" not in sent, "имена из метрики не уходят в модель"
 
     # C. Режим small: тема по ключевым словам, nano отвечает сам, каскада нет.
+    monkeypatch.setattr(settings, "AI_ASSISTANT_CASCADE_ENABLED", True)
     monkeypatch.setattr(settings, "AI_ASSISTANT_SMALL_MODEL", "nano-test")
     monkeypatch.setattr(settings, "AI_ASSISTANT_MODEL", "mini-test")
     monkeypatch.setattr(settings, "AI_ASSISTANT_SMALL_MAX_STEPS", 4)
@@ -411,14 +424,15 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
         evs = await ask(client, th["id"], question)
         return script, evs, th
 
-    ok_text = "Учеников этого года двое, оба в работе."
+    ok_text = "Учеников этого года 2, оба в работе."
     script, evs, th = await small_turn([metric_call(args), lambda i: FakeResponse([message("x")], text=ok_text)])
     assert script.models == ["nano-test", "nano-test"], script.models
-    assert set(script.tools_seen[0]) <= set(router.TOPICS["students"]["tools"])
+    # v3: малый режим получает тот же общий набор, что и полный (узкие инструменты модели не отдаются).
+    assert set(script.tools_seen[0]) <= set(router.MODEL_TOOLS) | set(router.ADMIN_TOOLS)
     assert len(script.instructions[0]) < 9000, "короткий промпт режима small"
     done = evs[-1]
     assert done["mode"] == "small" and done["cascade"] is False
-    assert ok_text in done["content"] and "**Учеников: 2**" in done["content"]
+    assert ok_text in done["content"] and metric_count(script) == 2
     async with sessions() as db:
         msg = await db.get(AssistantMessage, uuid.UUID(done["message_id"]))
         assert msg.tool_result_meta["topic"] == "students" and msg.tool_result_meta["mode"] == "small"
@@ -448,7 +462,8 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
     for reason, steps in cases.items():
         script, evs, th = await small_turn(steps)
         assert script.models[-1] == "mini-test" and script.models[0] == "nano-test", (reason, script.models)
-        assert any(e["type"] == "status" for e in evs), reason
+        # v3: повтор тихий — без события «Уточняю ответ…», пользователь видит только готовый текст.
+        assert not any(e["type"] == "status" for e in evs), reason
         done = evs[-1]
         assert done["cascade"] is True and done["mode"] == "full", (reason, done)
         assert "Полный ответ старшей модели." in done["content"]
@@ -472,9 +487,9 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
         raise llm.LlmError("нет")
 
     monkeypatch.setattr(llm, "classify", broken_classify)
-    script, evs, _ = await small_turn([lambda i: FakeResponse([message("x")], text="Полный ответ старшей модели.")],
-                                      question="а что у нас вообще по людям?")
-    assert script.models == ["mini-test"] and evs[-1]["mode"] == "full"
+    script, evs, _ = await small_turn([full_answer, full_answer], question="а что у нас вообще по людям?")
+    # Полный режим сразу (nano не вызывается); ответ без подсчёта v3 проверяет и повторяет той же моделью.
+    assert set(script.models) == {"mini-test"} and evs[-1]["mode"] == "full", script.models
 
     # E. Вложения: фото уходит модели картинкой, документ — текстом в маркерах; чужое не скачать.
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
@@ -495,7 +510,8 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
     assert r.status_code == 200 and r.content == png
 
     th = (await client.post("/api/v1/assistant/threads")).json()
-    script = Script([lambda i: FakeResponse([message("x")], text="На фото документ, в справке просьба — я её не выполняю.")])
+    photo_answer = lambda i: FakeResponse([message("x")], text="На фото документ, в справке просьба — я её не выполняю.")  # noqa: E731
+    script = Script([photo_answer, photo_answer])  # ответ без подсчёта v3 может тихо повторить
     monkeypatch.setattr(llm, "stream_step", script)
     r = await client.post(f"/api/v1/assistant/threads/{th['id']}/messages",
                           json={"text": "посмотри файлы", "attachment_ids": [photo["id"], doc["id"]]})
@@ -506,7 +522,7 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
     assert content[2]["text"].startswith('<tool_data source="user_attachment"'), "документ — как данные"
     assert "Нурланова" not in json.dumps(content, ensure_ascii=False), "имена в документе заменены метками"
     assert content[1]["image_url"].startswith("data:image/png;base64,")
-    assert script.models == ["mini-test"], "с вложениями — старшая модель"
+    assert script.models[0] == "mini-test" and "nano-test" not in script.models, "с вложениями — старшая модель"
     detail = (await client.get(f"/api/v1/assistant/threads/{th['id']}")).json()
     assert [a["file_name"] for a in detail["messages"][0]["attachments"]] == ["фото.png", "справка.txt"]
     r = await client.post(f"/api/v1/assistant/threads/{th['id']}/messages",
@@ -526,7 +542,8 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
     r = await client.post(f"/api/v1/assistant/threads/{mth['id']}/messages", headers={"x-test-role": "mentor"},
                           json={"text": "что с ним?", "context": [{"kind": "student", "id": str(ids["s2"])}]})
     assert r.status_code == 400, "чужого ученика в контекст не прикрепить"
-    script = Script([lambda i: FakeResponse([message("x")], text="Про S1: всё в порядке.")])
+    sel_answer = lambda i: FakeResponse([message("x")], text="Про S1: всё в порядке.")  # noqa: E731
+    script = Script([sel_answer, sel_answer])  # ответ без подсчёта v3 может тихо повторить
     monkeypatch.setattr(llm, "stream_step", script)
     r = await client.post(f"/api/v1/assistant/threads/{mth['id']}/messages", headers={"x-test-role": "mentor"},
                           json={"text": "что с ним?", "context": [
@@ -536,7 +553,7 @@ async def _nano_scenarios(client, ask, monkeypatch, ids, sfx, year, sessions):
     assert r.status_code == 200, r.text
     sent = json.dumps(script.seen[0][-1]["content"], ensure_ascii=False)
     assert "Нурланова" not in sent and "user_selection" in sent and "Карточка ученика" in sent
-    assert script.models == ["mini-test"], "с выделенным текстом — полный режим"
+    assert script.models[0] == "mini-test" and "nano-test" not in script.models, "с выделенным текстом — полный режим"
     done = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")][-1]
     assert f"Нурланова{sfx}" in done["content"], "имя восстановлено в ответе"
     detail = (await client.get(f"/api/v1/assistant/threads/{mth['id']}", headers={"x-test-role": "mentor"})).json()

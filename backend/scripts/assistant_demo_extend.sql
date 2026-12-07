@@ -97,3 +97,65 @@ CROSS JOIN (VALUES
   (7, 'Ментор', true, 2, 1, 'Спасибо, вечером посмотрю новую версию. Список вузов обсудим на созвоне в четверг в 18:00.')
 ) AS v(n, who, staff, d, h, txt)
 ON CONFLICT (id) DO NOTHING;
+
+-- МЗК — как на проде (04.12.2026): живёт в команде ученика (mentor_assignments, роль mzk), а в договоре
+-- часто пусто или другой человек. Раньше в демо МЗК был только в договорах — тест не видел, что ассистент
+-- считает МЗК по договору и расходится с общей базой.
+INSERT INTO mentor_assignments (id, student_id, mentor_id, role, is_active, assignment_status, assigned_at)
+SELECT md5('mzk-team-' || c.student_id)::uuid, c.student_id,
+       -- каждый пятый — у другого МЗК, чем в договоре
+       CASE WHEN abs(hashtext(c.student_id::text)) % 5 = 0
+            THEN (SELECT u.id FROM users u WHERE u.role = 'mzk_manager' AND u.is_active AND u.id <> c.mzk_manager_id
+                  ORDER BY u.id LIMIT 1)
+            ELSE c.mzk_manager_id END,
+       'mzk', true, 'active', now() - interval '45 days'
+FROM contracts c
+WHERE c.mzk_manager_id IS NOT NULL
+ON CONFLICT (id) DO NOTHING;
+-- В части договоров МЗК не заполнен, хотя в команде он есть (на проде так у 151 договора).
+UPDATE contracts c SET mzk_manager_id = NULL
+WHERE abs(hashtext(c.student_id::text)) % 3 = 0 AND c.mzk_manager_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM mentor_assignments ma WHERE ma.student_id = c.student_id AND ma.role = 'mzk');
+-- Плейсхолдер «назначить МЗК» — ответственным не считается.
+INSERT INTO mentor_assignments (id, student_id, mentor_id, role, is_active, assignment_status, assigned_at)
+SELECT md5('mzk-required-' || s.id)::uuid, s.id, NULL, 'mzk', true, 'required', now()
+FROM students s
+WHERE NOT EXISTS (SELECT 1 FROM mentor_assignments ma WHERE ma.student_id = s.id AND ma.role = 'mzk')
+ORDER BY s.full_name LIMIT 1
+ON CONFLICT (id) DO NOTHING;
+
+-- Обычные ФИО у демо-сотрудников: «Демо МЗК-менеджер» состоит из одних служебных слов и как имя
+-- не распознаётся (на проде так не бывает) — вопросы «у Сапаровой» должны находить человека.
+UPDATE users SET name = 'Сапарова Динара Ерлановна' WHERE email = 'demo.mzk@teenteched.kz';
+UPDATE users SET name = 'Жунусова Мадина Кайратовна' WHERE email = 'manager@seed.teenteched.test';
+
+-- v3 (04.12.2026): ловушки из реальных вопросов прода.
+-- Ментор с именем ЗАГЛАВНЫМИ (на проде «АМИРОВА АЙСУЛУ»), ученица-тёзка «Айсулу», ученица «Болатова Қарлығаш» с дедлайном.
+INSERT INTO users (id, name, email, hashed_password, role, is_active, must_change_password, mentor_specialties, created_at)
+SELECT 'a1500000-0000-4000-8000-000000000001', 'АМИРОВА АЙСУЛУ', 'amirova.demo@example.test', 'x', 'mentor', true, false, ARRAY['lead']::varchar[], now()
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = 'a1500000-0000-4000-8000-000000000001');
+INSERT INTO students (id, full_name, phone, degree_level, intake_year, is_archived, created_at, updated_at)
+SELECT 'a1500000-0000-4000-8000-000000000002', 'Айсулу Сембек', '+77000150002', 'undergraduate', 2028, false, now(), now()
+WHERE NOT EXISTS (SELECT 1 FROM students WHERE id = 'a1500000-0000-4000-8000-000000000002');
+INSERT INTO students (id, full_name, phone, degree_level, intake_year, is_archived, created_at, updated_at)
+SELECT 'a1500000-0000-4000-8000-000000000003', 'Болатова Қарлығаш', '+77000150003', 'undergraduate', 2027, false, now(), now()
+WHERE NOT EXISTS (SELECT 1 FROM students WHERE id = 'a1500000-0000-4000-8000-000000000003');
+-- Айсулу ведёт 4 учеников 2027 года (ведущая) + Қарлығаш.
+INSERT INTO mentor_assignments (id, student_id, mentor_id, role, is_active, assignment_status, assigned_at)
+SELECT gen_random_uuid(), s.id, 'a1500000-0000-4000-8000-000000000001', 'lead', true, 'active', now()
+FROM (SELECT id FROM students WHERE intake_year = 2027 AND NOT is_archived AND full_name LIKE '[ТЕСТ] Фин%'
+      ORDER BY full_name LIMIT 4) s
+WHERE NOT EXISTS (SELECT 1 FROM mentor_assignments WHERE mentor_id = 'a1500000-0000-4000-8000-000000000001');
+INSERT INTO mentor_assignments (id, student_id, mentor_id, role, is_active, assignment_status, assigned_at)
+SELECT gen_random_uuid(), 'a1500000-0000-4000-8000-000000000003', 'a1500000-0000-4000-8000-000000000001', 'lead', true, 'active', now()
+WHERE NOT EXISTS (SELECT 1 FROM mentor_assignments WHERE student_id = 'a1500000-0000-4000-8000-000000000003');
+INSERT INTO student_tasks (id, student_id, task_text, priority, created_by, assignee_id, status, created_at, due_date)
+SELECT gen_random_uuid(), 'a1500000-0000-4000-8000-000000000003',
+       'Ознакомиться с подборкой университетов для языковых курсов в Корее после звонка', 'normal',
+       'a1500000-0000-4000-8000-000000000001', 'a1500000-0000-4000-8000-000000000001', 'open', now(), current_date + 5
+WHERE NOT EXISTS (SELECT 1 FROM student_tasks WHERE student_id = 'a1500000-0000-4000-8000-000000000003');
+INSERT INTO student_tasks (id, student_id, task_text, priority, created_by, assignee_id, status, created_at, due_date)
+SELECT gen_random_uuid(), 'a1500000-0000-4000-8000-000000000003',
+       'Сдать черновик мотивационного письма', 'normal',
+       'a1500000-0000-4000-8000-000000000001', 'a1500000-0000-4000-8000-000000000001', 'open', now(), current_date - 3
+WHERE (SELECT count(*) FROM student_tasks WHERE student_id = 'a1500000-0000-4000-8000-000000000003') < 2;

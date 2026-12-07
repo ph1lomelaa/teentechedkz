@@ -273,7 +273,59 @@ async def resolve_question(db: AsyncSession, user: User, scope, question: str, p
     Остальные имена (не нашлись целиком, например вне скоупа) прячутся старым способом — меткой N.
     """
     index = await build_index(db, scope)
-    mentions = find_mentions(index, question)
+    mentions = pick_by_context(question, find_mentions(index, question))
     masked, block = annotate(question, mentions, pseudo, user)
+    hint = role_without_name(question, mentions)
+    if hint:
+        block = (block or "\n\nРаспознано в вопросе (сервер нашёл в базе, метки можно передавать в инструменты):") \
+            + "\n" + hint
     masked = pseudo.pseudonymize_question(masked, known_names)
     return masked, block, mentions
+
+
+# Роль в команде ученика, названная без имени: «у менеджера МЗК», «у ведущих менторов».
+_ROLE_PATTERNS = (
+    (re.compile(r"\bмзк\b|менеджер\w*\s+сопровожд", re.IGNORECASE), "mzk_manager", "МЗК"),
+    (re.compile(r"\bведущ\w*\s+ментор", re.IGNORECASE), "lead_mentor", "ведущий ментор"),
+)
+
+
+def role_without_name(question: str, mentions: list[Mention]) -> str | None:
+    """Подсказка модели, когда роль названа без человека: считать по всем людям роли, а не переспрашивать.
+
+    Модели (и Luna, и Terra) в таком вопросе находили нескольких МЗК и спрашивали «какого именно» —
+    в CRM же «ученики у МЗК» — это разбивка по всем МЗК (как фильтр «Ответственный» в общей базе).
+    """
+    if any(m.unique and m.unique.kind == "staff" for m in mentions) or any(m.is_self for m in mentions):
+        return None
+    for pattern, dim, title in _ROLE_PATTERNS:
+        if pattern.search(question or ""):
+            return (f"- «{title}» названа роль без имени — это ВСЕ люди этой роли, не переспрашивай: "
+                    f"query_metric(students, group_by=[{dim}], те же фильтры), а если просят «какие / кто» — "
+                    f"ещё show=list с теми же фильтрами (в списке есть колонка «{title}»).")
+    return None
+
+
+# «Сколько у Айсулу студентов», «задачи учеников Айсулу» — у ученика своих учеников нет, значит это сотрудник.
+# «ученика Айсулу», «студентке Айсулу» прямо перед именем — наоборот, ученик.
+_PLURAL_STUDENTS = re.compile(r"\b(студент(ов|ы|ам|ами)|учени(ков|ки|кам|ками|ц)|клиент(ов|ы|ам)|подопечн\w*)\b",
+                              re.IGNORECASE)
+_SINGLE_STUDENT_BEFORE = re.compile(r"\b(ученик|ученика|ученику|ученице|ученицы|ученица|студент|студента|студенту|"
+                                    r"студентк[аеиу]|абитуриент\w*)\s*$", re.IGNORECASE)
+
+
+def pick_by_context(question: str, mentions: list[Mention]) -> list[Mention]:
+    """Имя подходит и ученику, и сотруднику — выбрать по смыслу вопроса, а не переспрашивать."""
+    q = question or ""
+    for m in mentions:
+        kinds = {c.kind for c in m.candidates}
+        if len(kinds) < 2:
+            continue
+        if _SINGLE_STUDENT_BEFORE.search(q[:m.start]):
+            keep = "student"
+        elif _PLURAL_STUDENTS.search(q):
+            keep = "staff"
+        else:
+            continue
+        m.candidates = [c for c in m.candidates if c.kind == keep]
+    return mentions

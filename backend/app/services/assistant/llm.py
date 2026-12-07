@@ -40,10 +40,11 @@ def _client():
 
 
 def reasoning_for(model: str) -> dict | None:
-    """Глубина рассуждений для дешёвой модели (меньше токенов). Пусто — по умолчанию модели."""
-    effort = settings.AI_ASSISTANT_SMALL_REASONING
-    if effort and model == settings.AI_ASSISTANT_SMALL_MODEL:
-        return {"effort": effort}
+    """Глубина рассуждений: своя у дешёвой модели и у модели ответов. Пусто — по умолчанию модели."""
+    if model == settings.AI_ASSISTANT_SMALL_MODEL and settings.AI_ASSISTANT_SMALL_REASONING:
+        return {"effort": settings.AI_ASSISTANT_SMALL_REASONING}
+    if model in (settings.AI_ASSISTANT_MODEL, settings.AI_ASSISTANT_FALLBACK_MODEL) and settings.AI_ASSISTANT_REASONING:
+        return {"effort": settings.AI_ASSISTANT_REASONING}
     return None
 
 

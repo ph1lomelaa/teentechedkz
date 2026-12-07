@@ -78,6 +78,9 @@ export const actsApi = {
     params: Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== '')),
   })).data,
   table: async () => (await api.get<ActsTable>('/acts/table')).data,
+  /** Excel таблицы: только эти ученики (видимые с фильтрами); пусто — все. */
+  exportTable: async (studentIds: string[] | null) =>
+    (await api.post<Blob>('/acts/table/export', { student_ids: studentIds }, { responseType: 'blob' })).data,
   responsibles: async () => (await api.get<{ id: string; name: string }[]>('/acts/responsibles')).data,
   financialContext: async (id: string) => (await api.get<ActContext>(`/finance/contracts/${id}/documents`)).data,
   context: async (sid: string, period?: { period_start: string; period_end: string }) =>

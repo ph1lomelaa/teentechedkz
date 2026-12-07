@@ -17,6 +17,7 @@ const FIELD_GROUPS = [
   { title: 'Процесс', keys: ['intake_year', 'effective_status', 'notion_status', 'crm_status', 'status_match', 'status_review', 'countries', 'programs'] },
   { title: 'Команда', keys: ['lead_mentor', 'mzk', 'mentors', 'notion_mentors', 'notion_mzk'] },
   { title: 'Документы и доступ', keys: ['portal_access', 'active_chat', 'notion_link', 'notion_url'] },
+  { title: 'Договоры и акты', keys: ['acts_closure', 'acts_contract', 'acts_services_total', 'acts_services_closed', 'acts_percent', 'acts_ready', 'acts_drafts', 'acts_sent', 'acts_last_date', 'acts_last_sent', 'acts_recipient', 'acts_by_service'] },
 ] as const
 const LABELS: Record<string, string> = {
   student_id: 'ID ученика', student_url: 'Карточка платформы', effective_status: 'Текущий статус', status_review: 'Сверка статуса', notion_mentors: 'Имена менторов Notion', notion_mzk: 'Имя МЗК Notion',
@@ -25,6 +26,10 @@ const LABELS: Record<string, string> = {
   status_match: 'Статусы совпадают', countries: 'Страны', programs: 'Программы', lead_mentor: 'Lead-Mentor',
   mzk: 'МЗК', mentors: 'Менторы', portal_access: 'Доступ к платформе', active_chat: 'Активный чат',
   notion_link: 'Связь с Notion', notion_url: 'Ссылка на Notion',
+  acts_closure: 'Закрытие актами', acts_contract: 'Договор TrustMe', acts_services_total: 'Услуг в договоре',
+  acts_services_closed: 'Закрыто актами', acts_percent: '% закрыто', acts_ready: 'Актов готово', acts_drafts: 'Черновиков актов',
+  acts_sent: 'Актов отправлено', acts_last_date: 'Последний акт', acts_last_sent: 'Последняя отправка акта',
+  acts_recipient: 'Кому отправлен акт', acts_by_service: 'Акты по каждой услуге',
 }
 const FIELD_ORDER: string[] = FIELD_GROUPS.flatMap((group) => group.keys)
 const PRESETS: Record<string, string[]> = {
@@ -32,6 +37,7 @@ const PRESETS: Record<string, string[]> = {
   'Для менторов': ['full_name', 'phone', 'countries', 'degree_level', 'notion_status', 'mentors'],
   'Для МЗК': ['full_name', 'phone', 'city', 'countries', 'notion_status', 'mzk', 'portal_access', 'active_chat'],
   'Сверка с Notion': ['full_name', 'notion_link', 'notion_status', 'crm_status', 'status_match', 'notion_url'],
+  'Договоры и акты': ['full_name', 'effective_status', 'intake_year', 'mzk', 'mentors', 'acts_closure', 'acts_contract', 'acts_services_total', 'acts_services_closed', 'acts_percent', 'acts_sent', 'acts_last_sent', 'acts_recipient', 'acts_by_service'],
   'Все поля': [...FIELD_ORDER],
 }
 const DEFAULT_COLUMNS = ['full_name', 'intake_year', 'effective_status', 'notion_status', 'crm_status', 'status_review', 'mzk', 'mentors', 'notion_mentors', 'student_url']
@@ -46,6 +52,7 @@ interface ExportSettings {
   responsible_role: string; responsible_name: string
   split_by: 'none' | 'intake_year' | 'notion_status' | 'mzk'
   only_active_notion: boolean; only_status_mismatch: boolean
+  actsSheets: boolean
   search: string
 }
 interface CurrentView {
@@ -58,7 +65,7 @@ interface CurrentView {
 }
 const defaults: ExportSettings = { dataset: 'all', format: 'xlsx', columns: DEFAULT_COLUMNS,
   access: 'any', chat: 'any', mzk: 'any', mentor: 'any', notion: 'any', delimiter: ';', bom: true, totalRow: false,
-  intake_years: [], notion_statuses: [], crm_statuses: [], degrees: [], countries: [], lead_mentors: [], responsible_role: '', responsible_name: '', split_by: 'none', only_active_notion: false, only_status_mismatch: false, search: '' }
+  intake_years: [], notion_statuses: [], crm_statuses: [], degrees: [], countries: [], lead_mentors: [], responsible_role: '', responsible_name: '', split_by: 'none', only_active_notion: false, only_status_mismatch: false, search: '', actsSheets: false }
 const storageKey = (userId?: string) => `teentech:student-export:v2:${userId || 'anonymous'}`
 const templatesKey = (userId?: string) => `teentech:student-export:templates:v1:${userId || 'anonymous'}`
 const DATE = (() => {
@@ -80,7 +87,8 @@ function MultiChoiceField({ label, options, value, onChange }: { label: string; 
   return <fieldset className="min-w-0 rounded-lg border border-p-line p-2"><legend className="px-1 text-xs font-semibold text-p-muted">{label}</legend><div className="max-h-24 space-y-1 overflow-auto">{options.map((option) => <label key={option} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={value.includes(option)} onChange={() => onChange(value.includes(option) ? value.filter((item) => item !== option) : [...value, option])} />{option}</label>)}</div></fieldset>
 }
 
-export function StudentExportDialog({ open, onOpenChange, currentView }: { open: boolean; onOpenChange: (open: boolean) => void; currentView?: CurrentView }) {
+/** preset — открыть сразу с этим набором столбцов и текущим видом (страница «Договоры и акты»). */
+export function StudentExportDialog({ open, onOpenChange, currentView, preset: openPreset }: { open: boolean; onOpenChange: (open: boolean) => void; currentView?: CurrentView; preset?: 'Договоры и акты' }) {
   const { user, can } = useAuth()
   const userStorageKey = storageKey(user?.id)
   const userTemplatesKey = templatesKey(user?.id)
@@ -109,9 +117,10 @@ export function StudentExportDialog({ open, onOpenChange, currentView }: { open:
   const hasFilters = settings.intake_years.length + settings.notion_statuses.length + settings.crm_statuses.length + settings.degrees.length + settings.countries.length + settings.lead_mentors.length + Number(settings.search.trim().length > 0) + Number(settings.dataset === 'platform_access') + Number(settings.only_active_notion || settings.dataset === 'notion_active') + Number(settings.only_status_mismatch || settings.dataset === 'status_mismatch') + Number(settings.access !== 'any') + Number(settings.chat !== 'any') + Number(settings.mzk !== 'any') + Number(settings.mentor !== 'any') > 0
   useEffect(() => {
     if (!open) return
-    setSource(selectedIdsKey ? 'selected' : 'all')
+    setSource(openPreset ? 'current' : selectedIdsKey ? 'selected' : 'all')
+    if (openPreset) setSettings((old) => ({ ...old, format: 'xlsx', columns: [...PRESETS[openPreset]], actsSheets: true, split_by: 'none' }))
     setError('')
-  }, [open, selectedIdsKey])
+  }, [open, selectedIdsKey, openPreset])
   useEffect(() => {
     try { localStorage.setItem(userStorageKey, JSON.stringify(settings)) } catch { /* private mode */ }
   }, [settings, userStorageKey])
@@ -154,6 +163,7 @@ export function StudentExportDialog({ open, onOpenChange, currentView }: { open:
     lead_mentors: source === 'all' ? settings.lead_mentors : [],
     responsible_role: source === 'all' ? settings.responsible_role : undefined,
     responsible_name: source === 'all' ? settings.responsible_name : undefined,
+    acts_sheets: settings.format === 'xlsx' && settings.actsSheets,
   }), [effectiveDataset, settings, sourceIds, source, sourceSnapshotIds])
   const [debouncedOptions, setDebouncedOptions] = useState(requestOptions)
   useEffect(() => { const timer = window.setTimeout(() => setDebouncedOptions(requestOptions), 250); return () => window.clearTimeout(timer) }, [requestOptions])
@@ -300,6 +310,7 @@ export function StudentExportDialog({ open, onOpenChange, currentView }: { open:
             {settings.format === 'tsv' && <p className="mt-2 text-[11px] text-p-muted2">Скопируется таблица с шапкой, без файла.</p>}<p className="mt-2 text-[11px] text-p-muted2">Google Sheets и PDF появятся после подключения.</p>
           </section>
           {settings.format === 'xlsx' && <section className="mt-5"><SectionHeading title="Листы" /><div role="group" aria-label="Разбиение на листы" className="flex flex-wrap gap-1 rounded-[11px] bg-p-panel2 p-1">{([['none','Один лист'],['intake_year','По году'],['notion_status','По статусу'],['mzk','По МЗК']] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={settings.split_by === value} onClick={() => { set('split_by', value); setActiveSheet('') }} className={`min-h-7 rounded-lg px-2 text-[11px] font-semibold ${settings.split_by === value ? 'bg-p-panel text-p-text shadow-sm' : 'text-p-muted'}`}>{label}</button>)}</div></section>}
+          {settings.format === 'xlsx' && <label className="mt-2 flex items-center gap-2 text-xs text-p-text"><input type="checkbox" checked={settings.actsSheets} onChange={(event) => set('actsSheets', event.target.checked)} />Добавить листы актов: все акты, по статусам, по услугам</label>}
         </aside>
 
         <main className="min-h-0 overflow-y-auto px-4 py-5 sm:px-5">

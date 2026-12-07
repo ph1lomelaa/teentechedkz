@@ -344,8 +344,9 @@ export function ChatMessages({
         <>
           <UserRow message={{ content: pending.text, attachments: pending.attachments, context: pending.context }} />
           <AssistantRow pulse={!live?.text && !live?.displays.length} compact={compact}>
-            {live?.status && (
-              <div className="mb-2 flex items-center gap-2 text-sm text-ds-muted">
+            {/* Пока ответа нет — только три точки (и полоска для длинных сводок), без «Думаю…». */}
+            {!live?.text && !live?.displays.length && (
+              <div className="mb-2 flex h-6 items-center gap-2 text-sm text-ds-muted" aria-label="Ассистент отвечает">
                 <span className="flex gap-1" aria-hidden>
                   {[0, 1, 2].map((i) => (
                     <span
@@ -355,8 +356,8 @@ export function ChatMessages({
                     />
                   ))}
                 </span>
-                {live.status}
-                {live.progress && (
+                {live?.status}
+                {live?.progress && (
                   <span className="ml-1 h-1 w-24 overflow-hidden rounded-full bg-ds-panel2">
                     <span
                       className="block h-full bg-ds-accent"
