@@ -59,6 +59,9 @@ export PYTHONPATH="$ROOT_DIR:$ROOT_DIR/backend"
 
 echo "Заливаю тестовые данные (--reset)…"
 SEED_OUT="$(SEED_DATABASE_URL="$DB_URL" "$PY" "$ROOT_DIR/backend/scripts/seed_access_requests.py" --reset)"
+echo "Заливаю стенд редизайна (все роли, данные на каждом экране)…"
+DATABASE_URL="$DB_URL" ENVIRONMENT=development "$PY" "$ROOT_DIR/backend/scripts/seed_redesign_stand.py" \
+  >"$STATE_DIR/stand.log" 2>&1 || { grep -v '^INFO' "$STATE_DIR/stand.log" | tail -20; die "стенд редизайна не залился (лог: $STATE_DIR/stand.log)"; }
 
 # --- бэкенд и фронт ------------------------------------------------------------
 BACKEND_LOG=/tmp/tte-dev-seed-backend.log
@@ -94,6 +97,10 @@ cat <<MSG
   Адрес:   http://127.0.0.1:$FRONTEND_PORT/settings/access-requests
   Бэкенд:  http://127.0.0.1:$BACKEND_PORT   (логи: $BACKEND_LOG, $FRONTEND_LOG)
 $(printf '%s\n' "$SEED_OUT" | sed -n '/^Логины/,/^$/p')
+  Стенд редизайна (пароль у всех demo12345):
+    админ demo.admin@teenteched.kz · МЗК demo.mzk@teenteched.kz · академ-хед demo.head@teenteched.kz
+    ментор demo.mentor@teenteched.kz · финансист demo.finance@teenteched.kz · ученица demo.student@teenteched.kz
+    Portfolio UP: portfolio.preview.mentor@example.test / portfolio.preview.student@example.test (PortfolioPreview2026!)
   Вверху страницы жёлтая плашка «ТЕСТОВАЯ БАЗА» — значит вы на сиде.
   Остановить: scripts/dev-seed-stop.sh
 MSG

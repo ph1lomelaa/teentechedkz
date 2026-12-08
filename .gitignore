@@ -94,3 +94,6 @@ delete_test_users.sql
 
 # Локальные отчёты и патчи агентов
 output/
+
+# отчёт сверки редизайна (генерируется)
+redesign/fingerprint/report.md

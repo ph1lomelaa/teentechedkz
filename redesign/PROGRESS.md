@@ -1,0 +1,207 @@
+# Ход переноса редизайна
+
+Codex ведёт этот файл сам: `[x]` — экран переделан, сверка по его адресу чистая, проверен вживую
+(светлая/тёмная, где есть; 1440 и 390). Новая сессия начинает с первого `[ ]`.
+
+Текущее задание: **00 · Основа**
+
+## 00 · Основа
+
+- [ ] Токены (цвета, радиусы, шрифты) по «00 · Дизайн-система»
+- [ ] Общие компоненты `components/ui/*` и `ui/primitives/*` (кнопки, поля, статусы, таблицы, окна, пустые состояния)
+- [ ] Оболочка CRM — `components/shared/Layout.tsx` (десктоп + нижнее меню телефона)
+- [ ] Оболочка кабинета сотрудника — `layouts/WorkspaceLayout.tsx`
+- [ ] Оболочка кабинета ученика — `components/portal/StudentPortalLayout.tsx` (только светлая)
+- [ ] Проверки + `reports/00-foundation.md`
+
+## 01 · Публичные экраны
+
+- [ ] `/`
+- [ ] `/login` (+ забыли пароль, восстановление)
+- [ ] `/student`, `/for-students`
+- [ ] `/join`
+- [ ] `/invite/:token`
+- [ ] `/welcome/:token`
+- [ ] `/pending`
+- [ ] `/change-password`
+- [ ] `/agreements/sign`
+- [ ] `/oauth/authorize`
+- [ ] `/app`, `*`
+
+- [ ] Проверки + `reports/01-public.md`
+
+## 02 · CRM
+
+
+**2.1 Обзор и ученики**
+
+- [ ] `/dashboard`
+- [ ] `/students`
+- [ ] `/students/distribution`
+- [ ] `/students/new`
+- [ ] `/students/:id`
+- [ ] `/at-risk`, `/migration-conflicts`
+- [ ] `/my-students`
+- [ ] `/settings/access-requests`
+
+**2.2 Работа**
+
+- [ ] `/activities`
+- [ ] `/notes`
+- [ ] `/notes/session/:id`
+- [ ] `/notes/:id`
+- [ ] `/mentor-tasks`
+
+**2.3 Общение**
+
+- [ ] `/telegram-inbox`
+- [ ] `/telegram-inbox/:chatId`
+- [ ] `/status-inbox`
+- [ ] `/complaints`
+- [ ] `/assistant`
+
+**2.4 Финансы**
+
+- [ ] `/finances`
+- [ ] `/finance`
+- [ ] `/acts`
+- [ ] `/finance/contracts`
+- [ ] `/finance/contracts/:contractId`
+- [ ] `/finance/review`
+- [ ] `/finance/reports`
+- [ ] `/finance/settings`
+- [ ] `/finance/payments` — переадресация на `/finance?open=…` (вид не нужен, поведение сохранить)
+- [ ] `/refund-cases`
+
+**2.5 Справочники**
+
+- [ ] `/universities`, `/universities/:id`
+- [ ] `/countries`, `/countries/:id`
+- [ ] `/knowledge-base`
+- [ ] `/roadmap-templates`
+
+**2.6 Команда и администрация**
+
+- [ ] `/checkins`
+- [ ] `/mzk-quality`
+- [ ] `/mentor-rewards`
+- [ ] `/agreements`
+- [ ] `/settings/users`
+- [ ] `/settings/permissions`
+- [x] `/statistics` — не делать (решение владельца)
+
+**Проверка по секции**
+
+
+- [ ] Проверки + `reports/02-crm.md`
+
+## 03 · Кабинет сотрудника (`/workspace/*`)
+
+
+**3.1 Главная, ученики, roadmap, Portfolio UP**
+
+- [ ] `/workspace`
+- [ ] `/workspace/my-day`
+- [ ] `/workspace/students`
+- [ ] `/workspace/students/:studentId`
+- [ ] `/workspace/questionnaires`
+- [ ] `/workspace/roadmap`
+- [ ] `/workspace/activities`
+- [ ] `/workspace/activities/pick`
+- [ ] `/workspace/activities/participations/:participationId`
+
+**3.2 Задачи**
+
+- [ ] `/workspace/tasks`
+- [ ] `/workspace/review`
+- [ ] `/workspace/mentor-tasks`
+- [ ] `/workspace/my-tasks`
+- [ ] `/workspace/status`
+
+**3.3 Встречи**
+
+- [ ] `/workspace/meetings`
+- [ ] `/workspace/meetings/session/:id`
+- [ ] `/workspace/meetings/notes/:id`
+- [ ] `/workspace/notes`
+
+**3.4 Общение**
+
+- [ ] `/workspace/chat`
+- [ ] `/workspace/complaints`
+- [ ] `/workspace/assistant`
+- [ ] `/workspace/notifications`
+
+**3.5 Материалы, документы, профиль**
+
+- [ ] `/workspace/countries`, `/workspace/countries/:id`
+- [ ] `/workspace/universities`, `/workspace/universities/:id`
+- [ ] `/workspace/documents`
+- [ ] `/workspace/acts`
+- [ ] `/workspace/agreements`
+- [ ] `/workspace/my-rewards`
+- [ ] `/workspace/profile`
+
+**3.6 Только руководитель**
+
+- [ ] `/workspace/checkins`
+- [ ] `/workspace/refund-cases`
+- [ ] `/workspace/mzk-quality`
+- [ ] `/workspace/mentor-rewards`
+- [ ] `/workspace/security-incidents`
+
+**Проверка по секции**
+
+
+- [ ] Проверки + `reports/03-workspace.md`
+
+## 04 · Кабинет ученика (`/portal/*`)
+
+
+**4.1 Мой путь**
+
+- [ ] `/portal`
+- [ ] `/portal/roadmap`
+- [ ] `/portal/questionnaires`
+- [ ] `/portal/tasks`
+
+**4.2 Подготовка**
+
+- [ ] `/portal/meetings`
+- [ ] `/portal/notes`
+- [ ] `/portal/activities`
+- [ ] `/portal/activities/:activityId`
+- [ ] `/portal/activities/participations/:participationId`
+- [ ] `/portal/documents`
+- [ ] `/portal/important-notes`
+
+**4.3 Поступление**
+
+- [ ] `/portal/applications`
+- [ ] `/portal/shortlist`
+- [ ] `/portal/credentials`
+- [ ] `/portal/universities`
+- [ ] `/portal/universities/:id`
+- [ ] `/portal/countries`
+- [ ] `/portal/countries/:id`
+
+**4.4 Связь и профиль**
+
+- [ ] `/portal/chat`
+- [ ] `/portal/complaints`
+- [ ] `/portal/notifications`
+- [ ] `/portal/profile`
+
+**Проверка**
+
+
+- [ ] Проверки + `reports/04-portal.md`
+
+## Финал
+
+- [ ] Полная проверка + `npm run build`
+- [ ] `reports/final.md`
+
+## Вопросы владельцу
+
+_(записывать сюда, не останавливаясь; формат: экран — вопрос — что сделано пока)_

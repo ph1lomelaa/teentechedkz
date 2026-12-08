@@ -136,8 +136,36 @@ async def reset(db) -> None:
     seed_users = select(User.id).where(User.email.like(f"%@{DOMAIN}"))
     await db.execute(delete(AccessRequest).where(AccessRequest.user_id.in_(seed_users)))
     await db.execute(delete(Student).where(Student.full_name.like(f"{PREFIX}%")))
+    await _detach_seed_users(db)
     await db.execute(delete(User).where(User.email.like(f"%@{DOMAIN}")))
     await db.flush()
+
+
+async def _detach_seed_users(db) -> None:
+    """Снять ссылки на тестовых пользователей, оставленные работой в интерфейсе.
+
+    Под тестовым админом в tte_seed что-то создают (привязки Notion, задачи, заметки),
+    и без этого --reset падал бы на внешнем ключе. Необязательные ссылки обнуляются,
+    строки с обязательной ссылкой удаляются — только в этой локальной тестовой базе.
+    """
+    from sqlalchemy import text
+
+    fks = (await db.execute(text("""
+        SELECT c.conrelid::regclass::text AS tbl, a.attname AS col, a.attnotnull AS notnull
+        FROM pg_constraint c
+        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)
+        WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass AND c.conrelid <> 'users'::regclass
+    """))).all()
+    ids = f"(SELECT id FROM users WHERE email LIKE '%@{DOMAIN}')"
+    for _ in range(3):  # удаление строки может держаться за другую — несколько проходов
+        for tbl, col, notnull in fks:
+            sql = (f'DELETE FROM {tbl} WHERE "{col}" IN {ids}' if notnull
+                   else f'UPDATE {tbl} SET "{col}" = NULL WHERE "{col}" IN {ids}')
+            try:
+                async with db.begin_nested():
+                    await db.execute(text(sql))
+            except Exception:  # noqa: BLE001 — следующий проход
+                pass
 
 
 async def _get_user(db, email):

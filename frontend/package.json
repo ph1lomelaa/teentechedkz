@@ -9,7 +9,9 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "redesign:baseline": "node scripts/redesign-fingerprint.mjs --write",
+    "redesign:check": "node scripts/redesign-fingerprint.mjs --check"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

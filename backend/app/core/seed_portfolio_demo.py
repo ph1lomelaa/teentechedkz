@@ -145,7 +145,7 @@ async def attach_certificate(db, student, learner, item):
 
 
 async def seed():
-    if settings.ENVIRONMENT == 'production' or not settings.DATABASE_URL.endswith('/tte_portfolio_check_docker'):
+    if settings.ENVIRONMENT == 'production' or not settings.DATABASE_URL.endswith(('/tte_portfolio_check_docker', '/tte_seed')):
         raise RuntimeError('Portfolio fixtures require the isolated Docker QA database')
     async with AsyncSessionLocal() as db:
         mentor = await ensure_user(db, 'portfolio.preview.mentor@example.test', 'Айгерим · ментор портфолио', 'mentor', ['portfolio'])

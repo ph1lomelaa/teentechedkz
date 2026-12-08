@@ -126,6 +126,7 @@ async def _assign_mentor(db: AsyncSession, student: Student, mentor: User) -> No
             select(MentorAssignment).where(
                 MentorAssignment.student_id == student.id,
                 MentorAssignment.mentor_id == mentor.id,
+                MentorAssignment.role == MentorRole.lead,
             )
         )
     ).scalar_one_or_none()
