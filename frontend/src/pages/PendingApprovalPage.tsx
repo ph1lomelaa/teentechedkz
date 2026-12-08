@@ -7,7 +7,6 @@ import {
 } from 'lucide-react'
 import { accessRequestsApi } from '@/api/accessRequests'
 import { useAuth } from '@/contexts/AuthContext'
-import { useTheme } from '@/contexts/ThemeContext'
 import { cn } from '@/lib/utils'
 import { UserAvatar } from '@/components/shared/ChatPrimitives'
 
@@ -55,7 +54,6 @@ const PREVIEW_SECTIONS = [
  */
 export const PendingApprovalPage: React.FC = () => {
   const { user, logout, refreshUser } = useAuth()
-  const { theme } = useTheme()
   const [checking, setChecking] = useState(false)
 
   const { data: request } = useQuery({
@@ -87,7 +85,7 @@ export const PendingApprovalPage: React.FC = () => {
   const ROLE_NAME: Record<string, string> = { student: 'Ученик', mentor: 'Ментор', finance_manager: 'Финансист', mzk_manager: 'МЗК' }
 
   return (
-    <div className="portal relative min-h-[100dvh] min-w-0 overflow-x-hidden" data-theme={theme}>
+    <div className="portal relative min-h-[100dvh] min-w-0 overflow-x-hidden" data-theme="light">
       <div className="pointer-events-none absolute left-1/2 top-20 h-[560px] w-[560px] -translate-x-1/2 rounded-full bg-p-accent/[0.05] blur-3xl" />
 
       <div className="relative z-10 min-h-[100dvh] lg:grid lg:grid-cols-[248px_1fr]">

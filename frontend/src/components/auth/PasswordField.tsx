@@ -57,7 +57,7 @@ export const PasswordField: React.FC<{
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
           aria-pressed={visible}
-          className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-white/45 transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FFD400]"
+          className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-[#5E5645] transition hover:bg-[#F4F1E8] hover:text-[#29261E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FFD400]"
         >
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
@@ -95,11 +95,11 @@ export function newPasswordReady(next: string, confirm: string): boolean {
 export const PasswordChecklist: React.FC<{ id?: string; next: string; confirm: string }> = ({ id, next, confirm }) => (
   <ul id={id} className="grid gap-1.5 text-[13px]" aria-live="polite">
     {newPasswordChecks(next, confirm).map((check) => (
-      <li key={check.key} className={cn('flex items-center gap-2 transition-colors', check.ok ? 'text-emerald-400' : 'text-white/45')}>
+      <li key={check.key} className={cn('flex items-center gap-2 transition-colors', check.ok ? 'text-emerald-600' : 'text-[#5E5645]')}>
         <span
           className={cn(
             'grid h-4 w-4 shrink-0 place-items-center rounded-full border',
-            check.ok ? 'border-emerald-400 bg-emerald-400/15' : 'border-white/25',
+            check.ok ? 'border-emerald-500 bg-emerald-500/15' : 'border-[#DED6C5]',
           )}
           aria-hidden="true"
         >
@@ -107,7 +107,7 @@ export const PasswordChecklist: React.FC<{ id?: string; next: string; confirm: s
         </span>
         <span>
           {check.label}
-          {check.key === 'mix' && !check.ok && <span className="text-white/30"> — желательно</span>}
+          {check.key === 'mix' && !check.ok && <span className="text-[#5E5645]/70"> — желательно</span>}
           <span className="sr-only">{check.ok ? ' — выполнено' : ' — не выполнено'}</span>
         </span>
       </li>

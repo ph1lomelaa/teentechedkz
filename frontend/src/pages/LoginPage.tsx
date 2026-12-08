@@ -96,8 +96,8 @@ export const LoginPage: React.FC = () => {
     >
           <form onSubmit={handleSubmit} className="space-y-5">
             {noAccount && (
-              <div className="rounded-ctl border border-[#FFD400]/25 bg-[#FFD400]/[0.08] px-4 py-4 text-sm leading-6 text-white/80">
-                <p className="font-semibold text-white">Этой почты у нас нет</p>
+              <div className="rounded-ctl border border-[#FFD400]/40 bg-[#FFD400]/[0.12] px-4 py-4 text-sm leading-6 text-[#29261E]/80">
+                <p className="font-semibold text-[#29261E]">Этой почты у нас нет</p>
                 <p className="mt-1">
                   Похоже, вы ещё не регистрировались. Это займёт минуту — понадобятся
                   только ФИО и телефон.
@@ -112,8 +112,8 @@ export const LoginPage: React.FC = () => {
             )}
 
             {googleOnly && (
-              <div className="rounded-ctl border border-[#FFD400]/25 bg-[#FFD400]/[0.08] px-4 py-4 text-sm leading-6 text-white/80">
-                <p className="font-semibold text-white">Вход в этот аккаунт — через Google</p>
+              <div className="rounded-ctl border border-[#FFD400]/40 bg-[#FFD400]/[0.12] px-4 py-4 text-sm leading-6 text-[#29261E]/80">
+                <p className="font-semibold text-[#29261E]">Вход в этот аккаунт — через Google</p>
                 <p className="mt-1">
                   Пароля у него нет: при регистрации вы входили кнопкой Google. Нажмите
                   «Войти через Google» ниже — той же почтой. Если такой возможности нет,
@@ -123,7 +123,7 @@ export const LoginPage: React.FC = () => {
             )}
 
             {error && (
-              <div className="rounded-ctl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-300">
+              <div className="rounded-ctl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {error}
               </div>
             )}
@@ -176,12 +176,12 @@ export const LoginPage: React.FC = () => {
 
           {/* «Забыли пароль?» — ссылка на почту из заявки и на привязанный Gmail.
               Если SMTP не настроен, форма сама скажет обратиться к куратору. */}
-          <div className="mt-7 border-t border-white/10 pt-5 text-center text-sm text-white/60">
+          <div className="mt-7 border-t border-[#DED6C5] pt-5 text-center text-sm text-[#5E5645]">
             <button
               type="button"
               onClick={() => setShowRecovery((v) => !v)}
               aria-expanded={showRecovery}
-              className="font-bold text-white/70 underline decoration-white/25 underline-offset-4 transition hover:text-white hover:decoration-white/60"
+              className="font-bold text-[#5E5645] underline decoration-[#DED6C5] underline-offset-4 transition hover:text-[#29261E] hover:decoration-[#5E5645]"
             >
               Забыли пароль?
             </button>
@@ -192,7 +192,7 @@ export const LoginPage: React.FC = () => {
                 некуда. С экрана входа стоит тот, у кого доступ должен быть. */}
             <div className="mt-4">
               Ещё нет доступа?{' '}
-              <Link to="/join" className="font-bold text-[#FFD400] underline decoration-[#FFD400]/40 underline-offset-4 hover:decoration-[#FFD400]">
+              <Link to="/join" className="font-bold text-[#29261E] underline decoration-[#FFD400] underline-offset-4 hover:decoration-[#29261E]">
                 Зарегистрироваться
               </Link>
             </div>

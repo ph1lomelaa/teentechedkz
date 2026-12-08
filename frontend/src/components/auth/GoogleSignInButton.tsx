@@ -161,10 +161,10 @@ export const GoogleSignInButton: React.FC<{
   return (
     <div className={divider ? 'mt-6' : ''}>
       {divider && (
-        <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-white/55">
-          <span className="h-px flex-1 bg-white/10" />
+        <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-[#5E5645]">
+          <span className="h-px flex-1 bg-[#DED6C5]" />
           или
-          <span className="h-px flex-1 bg-white/10" />
+          <span className="h-px flex-1 bg-[#DED6C5]" />
         </div>
       )}
 
@@ -181,7 +181,7 @@ export const GoogleSignInButton: React.FC<{
           <div
             className={cn(
               'w-full animate-pulse rounded-ctl border',
-              themed ? (colorPrefix === 'p' ? 'border-p-line bg-p-bg' : 'border-w-line bg-w-panel2') : 'border-[#343434] bg-[#1C1C1C]',
+              themed ? (colorPrefix === 'p' ? 'border-p-line bg-p-bg' : 'border-w-line bg-w-panel2') : 'border-[#DED6C5] bg-[#F4F1E8]',
             )}
             style={{ height: BUTTON_HEIGHT }}
             aria-hidden
@@ -190,12 +190,12 @@ export const GoogleSignInButton: React.FC<{
 
         {/* Молча спрятанная кнопка читается как поломка, поэтому говорим прямо. */}
         {phase === 'disabled' && (
-          <p className={cn('text-center text-[13px] leading-5', themed ? (colorPrefix === 'p' ? 'text-p-muted' : 'text-w-muted') : 'text-white/60')}>
+          <p className={cn('text-center text-[13px] leading-5', themed ? (colorPrefix === 'p' ? 'text-p-muted' : 'text-w-muted') : 'text-[#5E5645]')}>
             Вход через Google временно недоступен
           </p>
         )}
         {phase === 'failed' && (
-          <p className={cn('text-center text-[13px] leading-5', themed ? (colorPrefix === 'p' ? 'text-p-muted' : 'text-w-muted') : 'text-white/60')}>
+          <p className={cn('text-center text-[13px] leading-5', themed ? (colorPrefix === 'p' ? 'text-p-muted' : 'text-w-muted') : 'text-[#5E5645]')}>
             Google не отвечает — попробуйте обновить страницу
           </p>
         )}

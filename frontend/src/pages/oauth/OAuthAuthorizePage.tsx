@@ -47,7 +47,7 @@ export function OAuthAuthorizePage() {
 
   return (
     <AuthShell eyebrow="Подключение" title="Доступ для Claude" hideHomeLink>
-      {error && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {!info && !error && <p className="text-sm opacity-70">Проверяем запрос…</p>}
       {info && (
         <div className="space-y-4 text-sm">
@@ -56,13 +56,13 @@ export function OAuthAuthorizePage() {
             Ответ уйдёт на <span className="font-mono">{info.redirect_host}</span>.
           </p>
           <ul className="space-y-2">
-            <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400" />Читать то, что видите вы: учеников, задачи, встречи, финансы, подсчёты — с вашими правами.</li>
+            <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />Читать то, что видите вы: учеников, задачи, встречи, финансы, подсчёты — с вашими правами.</li>
             {info.can_edit ? (
-              <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400" />Вносить изменения — только после того, как вы подтвердите каждое в чате с Claude.</li>
+              <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />Вносить изменения — только после того, как вы подтвердите каждое в чате с Claude.</li>
             ) : (
-              <li className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400" />Изменять данные не сможет.</li>
+              <li className="flex gap-2"><X className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />Изменять данные не сможет.</li>
             )}
-            <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400" />Отключить можно в любой момент: «Профиль» → «Claude».</li>
+            <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />Отключить можно в любой момент: «Профиль» → «Claude».</li>
           </ul>
           <p className="opacity-70">Данные учеников будут переданы в Claude (Anthropic) без замены имён.</p>
           {!info.allowed && (
@@ -76,7 +76,7 @@ export function OAuthAuthorizePage() {
               Разрешить
             </button>
             <button type="button" disabled={busy} onClick={() => finish(false)}
-              className="flex-1 rounded-lg border border-current/30 px-4 py-2.5 font-semibold transition hover:bg-white/5 disabled:opacity-40">
+              className="flex-1 rounded-lg border border-current/30 px-4 py-2.5 font-semibold transition hover:bg-black/5 disabled:opacity-40">
               Отказать
             </button>
           </div>

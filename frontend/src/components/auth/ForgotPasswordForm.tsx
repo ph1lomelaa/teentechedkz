@@ -47,7 +47,7 @@ export const ForgotPasswordForm: React.FC<Props> = ({ initialEmail = '' }) => {
 
   if (phase === 'unavailable') {
     return (
-      <p className="mx-auto mt-3 max-w-[320px] text-[13px] leading-relaxed text-white/55">
+      <p className="mx-auto mt-3 max-w-[320px] text-[13px] leading-relaxed text-[#5E5645]">
         Напишите своему ментору или МЗК-менеджеру — они пришлют ссылку, по которой вы
         зададите новый пароль.
       </p>
@@ -58,15 +58,15 @@ export const ForgotPasswordForm: React.FC<Props> = ({ initialEmail = '' }) => {
     return (
       <div
         role="status"
-        className="mt-4 rounded-ctl border border-[#FFD400]/25 bg-[#FFD400]/[0.08] px-4 py-4 text-left text-sm leading-6 text-white/80"
+        className="mt-4 rounded-ctl border border-[#FFD400]/40 bg-[#FFD400]/[0.12] px-4 py-4 text-left text-sm leading-6 text-[#29261E]/80"
       >
-        <p className="font-semibold text-white">Проверьте почту</p>
+        <p className="font-semibold text-[#29261E]">Проверьте почту</p>
         <p className="mt-1">
-          Если <span className="font-semibold text-white">{email.trim()}</span> есть в системе, мы
+          Если <span className="font-semibold text-[#29261E]">{email.trim()}</span> есть в системе, мы
           отправили на неё ссылку для нового пароля. Если к аккаунту привязан Gmail, письмо придёт
           и туда.
         </p>
-        <p className="mt-3 font-semibold text-white">Не видите письма?</p>
+        <p className="mt-3 font-semibold text-[#29261E]">Не видите письма?</p>
         <ul className="mt-1 list-disc space-y-1 pl-5">
           <li>
             Загляните в папки <b>«Спам»</b> и <b>«Промоакции»</b> — письмо от TeenTechEd могло
@@ -78,7 +78,7 @@ export const ForgotPasswordForm: React.FC<Props> = ({ initialEmail = '' }) => {
         <button
           type="button"
           onClick={() => setPhase('form')}
-          className="mt-3 text-[13px] font-bold text-white/70 underline decoration-white/25 underline-offset-4 hover:text-white"
+          className="mt-3 text-[13px] font-bold text-[#5E5645] underline decoration-[#DED6C5] underline-offset-4 hover:text-[#29261E]"
         >
           Отправить ещё раз
         </button>
@@ -88,12 +88,12 @@ export const ForgotPasswordForm: React.FC<Props> = ({ initialEmail = '' }) => {
 
   return (
     <form onSubmit={handleSubmit} className="mx-auto mt-4 max-w-[340px] space-y-3 text-left">
-      <p className="text-[13px] leading-relaxed text-white/55">
+      <p className="text-[13px] leading-relaxed text-[#5E5645]">
         Введите почту, которую указывали при регистрации, или привязанный Gmail — пришлём ссылку
         для нового пароля.
       </p>
       {error && (
-        <div className="rounded-ctl border border-red-400/25 bg-red-400/10 px-3 py-2 text-[13px] text-red-300">
+        <div className="rounded-ctl border border-red-300 bg-red-50 px-3 py-2 text-[13px] text-red-700">
           {error}
         </div>
       )}

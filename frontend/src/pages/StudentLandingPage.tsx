@@ -103,11 +103,11 @@ export function StudentLandingPage() {
   }, [])
 
   return (
-    <div className="min-h-screen overflow-hidden bg-[#0A0A0A] text-white">
+    <div className="min-h-screen overflow-hidden bg-[#FBF8EF] text-[#29261E]">
       <header
         className={`fixed top-0 z-50 w-full transition-colors duration-300 ${
           scrolled
-            ? 'border-b border-white/10 bg-[#0A0A0A]/85 backdrop-blur-md'
+            ? 'border-b border-[#DED6C5] bg-[#FBF8EF]/90 backdrop-blur-md'
             : 'border-b border-transparent bg-transparent'
         }`}
       >
@@ -117,7 +117,7 @@ export function StudentLandingPage() {
               <BeeMark className="h-5 w-5" />
             </span>
             <span className="text-sm font-black uppercase tracking-tight">
-              Teen Tech <span className="text-[#FFD400]">Ed</span>
+              Teen Tech <span className="text-[#5E5645]">Ed</span>
             </span>
           </Link>
 
@@ -131,7 +131,7 @@ export function StudentLandingPage() {
                 key={id}
                 href={`#${id}`}
                 onClick={(e) => scrollToId(e, id)}
-                className="text-xs tracking-wide text-white/50 transition-colors hover:text-white"
+                className="text-xs tracking-wide text-[#5E5645] transition-colors hover:text-[#29261E]"
               >
                 {label}
               </a>
@@ -146,10 +146,10 @@ export function StudentLandingPage() {
 
       {/* HERO */}
       <section className="relative px-4 pb-16 pt-28 text-center sm:px-6 sm:pb-20 sm:pt-32 md:px-8 md:pt-44">
-        <div className="glow-pulse pointer-events-none absolute left-1/2 top-32 h-[560px] w-[560px] -translate-x-1/2 rounded-full bg-[#FFD400]/[0.07] blur-3xl" />
+        <div className="glow-pulse pointer-events-none absolute left-1/2 top-32 h-[560px] w-[560px] -translate-x-1/2 rounded-full bg-[#FFD400]/[0.12] blur-3xl" />
 
         <div className="relative mx-auto max-w-[1200px]">
-          <p className="mb-4 font-display text-[11px] font-black uppercase tracking-[0.24em] text-[#FFD400]">
+          <p className="mb-4 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">
             Кабинет ученика
           </p>
           <HeroHeadline
@@ -157,7 +157,7 @@ export function StudentLandingPage() {
             accentLine={1}
           />
 
-          <p className="mx-auto mb-8 max-w-[600px] text-base leading-relaxed text-[#B0B0B0] sm:mb-10 sm:text-lg">
+          <p className="mx-auto mb-8 max-w-[600px] text-base leading-relaxed text-[#5E5645] sm:mb-10 sm:text-lg">
             Roadmap, задачи, документы и встречи с ментором — ничего не теряется в чатах.
           </p>
 
@@ -167,13 +167,13 @@ export function StudentLandingPage() {
             </Link>
             <Link
               to="/join"
-              className="inline-flex h-12 items-center justify-center rounded-ctl border border-[#FFD400]/50 px-7 text-sm font-bold text-[#FFD400] transition-all hover:-translate-y-0.5 hover:border-[#FFD400] hover:bg-[#FFD400]/10"
+              className="inline-flex h-12 items-center justify-center rounded-ctl border border-[#29261E]/25 px-7 text-sm font-bold text-[#29261E] transition-all hover:-translate-y-0.5 hover:border-[#29261E] hover:bg-[#FFD400]/15"
             >
               Зарегистрироваться
             </Link>
           </div>
 
-          <p className="mb-20 text-sm text-white/40">
+          <p className="mb-20 text-sm text-[#5E5645]">
             Получили ссылку-приглашение от ментора? Просто откройте её — кабинет уже ждёт.
           </p>
 
@@ -184,11 +184,11 @@ export function StudentLandingPage() {
       </section>
 
       {/* WHAT'S INSIDE */}
-      <section id="inside" className="scroll-mt-16 border-t border-white/10 bg-[#111111] px-6 py-24 md:px-8 md:py-32">
+      <section id="inside" className="scroll-mt-16 border-t border-[#DED6C5] bg-[#F4F1E8] px-6 py-24 md:px-8 md:py-32">
         <div className="mx-auto max-w-[1200px]">
           <Reveal className="mb-14 text-center">
-            <p className="mb-3 font-display text-[11px] font-black uppercase tracking-[0.24em] text-[#FFD400]">Что внутри</p>
-            <h2 className="font-display text-3xl font-black leading-[1.05] tracking-tight md:text-4xl">
+            <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">Что внутри</p>
+            <h2 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">
               Всё для вашего поступления
             </h2>
           </Reveal>
@@ -196,10 +196,12 @@ export function StudentLandingPage() {
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {PORTAL_FEATURES.map((f, i) => (
               <Reveal key={f.title} delay={(i % 3) * 100}>
-                <div className="h-full rounded-card border border-white/10 bg-[#161616] p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#FFD400]/30">
-                  <f.icon className="mb-5 h-8 w-8 text-[#FFD400]" strokeWidth={1.75} />
-                  <h3 className="mb-2 text-lg font-bold tracking-tight">{f.title}</h3>
-                  <p className="text-sm leading-relaxed text-white/50">{f.desc}</p>
+                <div className="h-full rounded-card border border-[#DED6C5] bg-[#FFFCF4] p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#FFD400]">
+                  <span className="mb-5 grid h-11 w-11 place-items-center rounded-lg bg-[#FFD400]">
+                    <f.icon className="h-5 w-5 text-black" strokeWidth={1.75} />
+                  </span>
+                  <h3 className="mb-2 text-lg font-bold tracking-tight text-[#29261E]">{f.title}</h3>
+                  <p className="text-sm leading-relaxed text-[#5E5645]">{f.desc}</p>
                 </div>
               </Reveal>
             ))}
@@ -208,25 +210,25 @@ export function StudentLandingPage() {
       </section>
 
       {/* HOW TO GET ACCESS */}
-      <section id="access" className="scroll-mt-16 border-t border-white/10 px-6 py-24 md:px-8 md:py-32">
+      <section id="access" className="scroll-mt-16 border-t border-[#DED6C5] px-6 py-24 md:px-8 md:py-32">
         <div className="mx-auto max-w-[1000px]">
           <Reveal className="mb-14 text-center">
-            <p className="mb-3 font-display text-[11px] font-black uppercase tracking-[0.24em] text-[#FFD400]">Доступ</p>
-            <h2 className="font-display text-3xl font-black leading-[1.05] tracking-tight md:text-4xl">Как получить доступ</h2>
+            <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">Доступ</p>
+            <h2 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">Как получить доступ</h2>
           </Reveal>
 
           <div className="grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-6">
             {ACCESS_STEPS.map((step, i) => (
               <Reveal key={step.title} delay={i * 100}>
                 <div className="relative text-center">
-                  <span className="mx-auto mb-4 grid h-10 w-10 place-items-center rounded-full bg-[#FFD400] text-[#0A0A0A]">
+                  <span className="mx-auto mb-4 grid h-10 w-10 place-items-center rounded-full bg-[#FFD400] text-black">
                     <step.icon className="h-5 w-5" strokeWidth={2.2} />
                   </span>
                   {i < ACCESS_STEPS.length - 1 && (
-                    <span className="absolute left-[calc(50%+20px)] right-0 top-5 hidden h-px bg-gradient-to-r from-[#FFD400]/50 to-white/10 md:block" />
+                    <span className="absolute left-[calc(50%+20px)] right-0 top-5 hidden h-px bg-gradient-to-r from-[#FFD400] to-[#DED6C5] md:block" />
                   )}
-                  <h3 className="mb-2 text-lg font-bold tracking-tight">{step.title}</h3>
-                  <p className="text-sm leading-relaxed text-white/50">{step.desc}</p>
+                  <h3 className="mb-2 text-lg font-bold tracking-tight text-[#29261E]">{step.title}</h3>
+                  <p className="text-sm leading-relaxed text-[#5E5645]">{step.desc}</p>
                 </div>
               </Reveal>
             ))}
@@ -235,19 +237,19 @@ export function StudentLandingPage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="scroll-mt-16 border-t border-white/10 bg-[#111111] px-6 py-24 md:px-8 md:py-32">
+      <section id="faq" className="scroll-mt-16 border-t border-[#DED6C5] bg-[#F4F1E8] px-6 py-24 md:px-8 md:py-32">
         <div className="mx-auto max-w-[760px]">
           <Reveal className="mb-14 text-center">
-            <p className="mb-3 font-display text-[11px] font-black uppercase tracking-[0.24em] text-[#FFD400]">FAQ</p>
-            <h2 className="font-display text-3xl font-black leading-[1.05] tracking-tight md:text-4xl">Частые вопросы</h2>
+            <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">FAQ</p>
+            <h2 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">Частые вопросы</h2>
           </Reveal>
 
           <div className="space-y-4">
             {FAQ.map((item, i) => (
               <Reveal key={item.q} delay={i * 100}>
-                <div className="rounded-card border border-white/10 bg-[#161616] p-6">
-                  <h3 className="mb-2 text-base font-bold tracking-tight">{item.q}</h3>
-                  <p className="text-sm leading-relaxed text-white/50">{item.a}</p>
+                <div className="rounded-card border border-[#DED6C5] bg-[#FFFCF4] p-6">
+                  <h3 className="mb-2 text-base font-bold tracking-tight text-[#29261E]">{item.q}</h3>
+                  <p className="text-sm leading-relaxed text-[#5E5645]">{item.a}</p>
                 </div>
               </Reveal>
             ))}
@@ -255,28 +257,26 @@ export function StudentLandingPage() {
         </div>
       </section>
 
-      {/* CTA */}
-      
-      <footer className="border-t border-white/10 px-6 py-12 md:px-8">
+      <footer className="border-t border-[#DED6C5] px-6 py-12 md:px-8">
         <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div className="flex items-center gap-2.5">
             <span className="grid h-6 w-6 place-items-center rounded-ctl bg-[#FFD400]">
               <BeeMark className="h-4 w-4" />
             </span>
-            <span className="text-xs font-medium tracking-tight">TeenTechEd</span>
+            <span className="text-xs font-medium tracking-tight text-[#29261E]">TeenTechEd</span>
           </div>
           <nav className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link to="/" className="text-xs text-white/40 transition-colors hover:text-white">
+            <Link to="/" className="text-xs text-[#5E5645] transition-colors hover:text-[#29261E]">
               О платформе
             </Link>
-            <Link to="/join" className="text-xs text-white/40 transition-colors hover:text-white">
+            <Link to="/join" className="text-xs text-[#5E5645] transition-colors hover:text-[#29261E]">
               Зарегистрироваться
             </Link>
-            <Link to="/login" className="text-xs text-white/40 transition-colors hover:text-white">
+            <Link to="/login" className="text-xs text-[#5E5645] transition-colors hover:text-[#29261E]">
               Войти
             </Link>
           </nav>
-          <p className="text-xs text-white/30">© 2026 TeenTechEd. Платформа сопровождения студентов.</p>
+          <p className="text-xs text-[#5E5645]">© 2026 TeenTechEd. Платформа сопровождения студентов.</p>
         </div>
       </footer>
     </div>
@@ -301,27 +301,27 @@ function PortalMockup() {
 
   return (
     <div className="relative mx-auto max-w-[1000px] [perspective:1600px]">
-      <div className="pointer-events-none absolute -inset-x-10 bottom-0 top-10 rounded-full bg-[#FFD400]/[0.06] blur-3xl" />
-      <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#121212] shadow-[0_50px_100px_-20px_rgba(0,0,0,0.85)] [transform:rotateX(3deg)]">
-        <div className="flex items-center gap-3 border-b border-white/10 bg-white/[0.03] px-4 py-2.5">
+      <div className="pointer-events-none absolute -inset-x-10 bottom-0 top-10 rounded-full bg-[#FFD400]/[0.1] blur-3xl" />
+      <div className="relative overflow-hidden rounded-xl border border-[#DED6C5] bg-[#FFFCF4] shadow-[0_50px_100px_-20px_rgba(41,38,30,0.18)] [transform:rotateX(3deg)]">
+        <div className="flex items-center gap-3 border-b border-[#DED6C5] bg-[#F4F1E8] px-4 py-2.5">
           <div className="flex gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-            <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-            <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#DED6C5]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#DED6C5]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#DED6C5]" />
           </div>
-          <div className="mx-auto rounded-md bg-white/[0.06] px-4 py-1 text-[10px] tracking-wide text-white/40">
+          <div className="mx-auto rounded-md bg-[#FFFCF4] px-4 py-1 text-[10px] tracking-wide text-[#5E5645]">
             teenteched.kz — Мой кабинет
           </div>
           <div className="w-10" />
         </div>
 
         <div className="grid grid-cols-1 gap-3 p-4 text-left sm:grid-cols-2 sm:p-5">
-          <div className="rounded-lg bg-white/[0.03] p-3">
+          <div className="rounded-lg bg-[#F4F1E8] p-3">
             <div className="mb-3 flex items-center justify-between px-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white/50">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#5E5645]">
                 Roadmap
               </span>
-              <span className="rounded bg-[#FFD400]/15 px-1.5 text-[9px] font-black text-[#FFD400]">
+              <span className="rounded bg-[#FFD400]/35 px-1.5 text-[9px] font-black text-[#29261E]">
                 2 / 5
               </span>
             </div>
@@ -331,24 +331,24 @@ function PortalMockup() {
                   key={step.title}
                   className={`flex items-center gap-2.5 rounded-md border p-2.5 ${
                     step.active
-                      ? 'border-[#FFD400]/40 bg-[#FFD400]/[0.07]'
-                      : 'border-white/10 bg-[#1A1A1A]'
+                      ? 'border-[#FFD400] bg-[#FFD400]/[0.15]'
+                      : 'border-[#DED6C5] bg-[#FFFCF4]'
                   }`}
                 >
                   <span
                     className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-[9px] font-black ${
                       step.done
-                        ? 'bg-[#FFD400] text-[#0A0A0A]'
+                        ? 'bg-[#FFD400] text-black'
                         : step.active
-                          ? 'border border-[#FFD400] text-[#FFD400]'
-                          : 'border border-white/20 text-transparent'
+                          ? 'border border-[#29261E] text-[#29261E]'
+                          : 'border border-[#DED6C5] text-transparent'
                     }`}
                   >
                     ✓
                   </span>
                   <span
                     className={`text-[11px] font-semibold ${
-                      step.done ? 'text-white/40 line-through' : step.active ? 'text-white/90' : 'text-white/60'
+                      step.done ? 'text-[#5E5645] line-through' : step.active ? 'text-[#29261E]' : 'text-[#5E5645]'
                     }`}
                   >
                     {step.title}
@@ -358,27 +358,27 @@ function PortalMockup() {
             </div>
           </div>
 
-          <div className="rounded-lg bg-white/[0.03] p-3">
+          <div className="rounded-lg bg-[#F4F1E8] p-3">
             <div className="mb-3 flex items-center justify-between px-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white/50">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#5E5645]">
                 Задачи на неделю
               </span>
-              <span className="rounded bg-[#FFD400]/15 px-1.5 text-[9px] font-black text-[#FFD400]">
+              <span className="rounded bg-[#FFD400]/35 px-1.5 text-[9px] font-black text-[#29261E]">
                 {tasks.length}
               </span>
             </div>
             <div className="space-y-2">
               {tasks.map((task) => (
-                <div key={task.title} className="rounded-md border border-white/10 bg-[#1A1A1A] p-2.5">
-                  <div className="text-[11px] font-semibold text-white/80">{task.title}</div>
+                <div key={task.title} className="rounded-md border border-[#DED6C5] bg-[#FFFCF4] p-2.5">
+                  <div className="text-[11px] font-semibold text-[#29261E]">{task.title}</div>
                   <div className="mt-1.5">
-                    <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[9px] font-medium text-white/50">
+                    <span className="rounded bg-[#DED6C5]/60 px-1.5 py-0.5 text-[9px] font-medium text-[#5E5645]">
                       {task.tag}
                     </span>
                   </div>
                 </div>
               ))}
-              <div className="rounded-md border border-dashed border-[#FFD400]/30 p-2.5 text-center text-[10px] font-semibold text-[#FFD400]/70">
+              <div className="rounded-md border border-dashed border-[#C9A800] p-2.5 text-center text-[10px] font-semibold text-[#8a6d00]">
                 + конспект последней встречи готов
               </div>
             </div>

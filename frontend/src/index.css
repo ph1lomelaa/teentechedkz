@@ -83,11 +83,6 @@ html[data-crm-theme='dark'] {
 html[data-crm-theme='light'] {
   color-scheme: light;
 }
-/* Экраны входа/заявок всегда тёмные независимо от темы приложения. */
-.auth-shell {
-  color-scheme: dark;
-}
-
 @layer base {
   html,
   body,
@@ -1032,74 +1027,56 @@ html[data-crm-theme] :where([role='dialog'], [role='listbox'], [role='menu']) :w
 }
 .portal input::placeholder, .portal textarea::placeholder { color: var(--p-muted2); }
 
-/* Public authentication and onboarding screens. */
+/* Public authentication and onboarding screens — светлая тема (решение
+   владельца 09.12.2026), цвета узла 321:712. */
+.auth-shell {
+  color-scheme: light;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+.auth-shell :where(h1, h2, p, span, div, button, input, select, label) { font-family: inherit; }
 .auth-shell input,
 .auth-shell textarea,
 .auth-shell select {
-  border-color: #343434 !important;
-  background-color: #1C1C1C !important;
-  color: #F5F5F3 !important;
+  border-color: #DED6C5 !important;
+  background-color: #FFFCF4 !important;
+  color: #29261E !important;
 }
 .auth-shell input::placeholder,
-.auth-shell textarea::placeholder { color: #6E6E68 !important; }
+.auth-shell textarea::placeholder { color: #5E5645 !important; }
 .auth-shell input:-webkit-autofill,
 .auth-shell input:-webkit-autofill:hover,
 .auth-shell input:-webkit-autofill:focus,
 .auth-shell input:-webkit-autofill:active {
-  -webkit-text-fill-color: #F5F5F3 !important;
-  caret-color: #F5F5F3;
-  box-shadow: 0 0 0 1000px #1C1C1C inset !important;
-  -webkit-box-shadow: 0 0 0 1000px #1C1C1C inset !important;
+  -webkit-text-fill-color: #29261E !important;
+  caret-color: #29261E;
+  box-shadow: 0 0 0 1000px #FFFCF4 inset !important;
+  -webkit-box-shadow: 0 0 0 1000px #FFFCF4 inset !important;
   transition: background-color 9999s ease-out 0s;
 }
 .auth-shell input:focus,
 .auth-shell textarea:focus,
 .auth-shell select:focus {
-  border-color: #C9A800 !important;
-  box-shadow: 0 0 0 3px rgb(255 212 0 / 0.09) !important;
+  border-color: #29261E !important;
+  box-shadow: 0 0 0 3px rgb(41 38 30 / 0.08) !important;
   outline: none;
 }
 .auth-field-label {
-  color: #9A9A94;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  color: #5E5645;
+  font-size: 13px;
+  font-weight: 600;
 }
-/* Светлая регистрация /join (14.11): шрифт и поля как в кабинете финансов. */
-.auth-light {
-  color-scheme: light;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-}
-.auth-light :where(h1, h2, p, span, div, button, input, select, label) { font-family: inherit; }
-.auth-light input,
-.auth-light textarea,
-.auth-light select {
-  border-color: #E7E5DF !important;
-  background-color: #FFFFFF !important;
-  color: #141414 !important;
-}
-.auth-light input:focus,
-.auth-light textarea:focus,
-.auth-light select:focus {
-  border-color: #141414 !important;
-  box-shadow: 0 0 0 3px rgb(20 20 20 / 0.08) !important;
-  outline: none;
-}
-.auth-light .auth-field-label { color: #3A3D42 !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 600 !important; }
 
 .auth-primary-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  background: #FFD400;
-  color: #0A0A0A;
-  font-weight: 800;
-  transition: background-color 150ms ease, transform 150ms ease;
+  border-radius: 8px;
+  background: #29261E;
+  color: #FFFCF4;
+  font-weight: 700;
+  transition: background-color 150ms ease;
 }
-.auth-primary-button:hover { background: #E9C200; transform: translateY(-1px); }
-.auth-primary-button:active { transform: translateY(1px); }
+.auth-primary-button:hover { background: #413C2E; }
 .auth-primary-button:disabled { cursor: not-allowed; opacity: 0.55; }
 
 /* Медленное «дыхание» фоновых glow-пятен на лендингах и в auth-shell. */
@@ -1136,12 +1113,12 @@ html[data-crm-theme] :where([role='dialog'], [role='listbox'], [role='menu']) :w
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #343434;
+  border: 1px solid #DED6C5;
   border-radius: 10px;
-  color: #D5D5D0;
+  color: #5E5645;
   transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
 }
-.auth-secondary-button:hover { border-color: #C9A800; background: rgb(255 212 0 / 0.06); color: #FFD400; }
+.auth-secondary-button:hover { border-color: #C9A800; background: rgb(255 212 0 / 0.1); color: #29261E; }
 
 /* ===================================================================
    Нативные <select> по всему приложению: убираем системный виджет
@@ -1155,9 +1132,9 @@ html[data-crm-theme] :where([role='dialog'], [role='listbox'], [role='menu']) :w
 html[data-theme='light'] {
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236E6E68' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
-/* Экраны входа/заявок всегда тёмные независимо от темы приложения. */
+/* Экраны входа/заявок — светлая тема (решение владельца 09.12.2026). */
 .auth-shell {
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239A9A94' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235E5645' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 select:not([multiple]):not([size]) {
@@ -1190,11 +1167,11 @@ html[data-theme='light'] select optgroup,
   background-color: #ffffff;
   color: #17170f;
 }
-/* auth-shell перекрывает обе ветки выше: он всегда тёмный. */
+/* auth-shell перекрывает обе ветки выше: он всегда светлый. */
 .auth-shell select option,
 .auth-shell select optgroup {
-  background-color: #1c1c1c;
-  color: #f5f5f3;
+  background-color: #FFFCF4;
+  color: #29261E;
 }
 /* Плейсхолдерная опция («Выберите ментора») — приглушённая, но читаемая. */
 select option[value=''] {

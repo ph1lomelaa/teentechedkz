@@ -98,11 +98,11 @@ export const InvitePage: React.FC = () => {
   return (
     <AuthShell eyebrow={isReset ? 'Восстановление доступа' : 'Активация аккаунта'} title={title} description={description}>
         {checking ? null : done ? (
-          <div className="text-center text-sm text-white/45">Открываем кабинет…</div>
+          <div className="text-center text-sm text-[#5E5645]">Открываем кабинет…</div>
         ) : info?.valid ? (
           <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
-              <div className="rounded-ctl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-300">
+              <div className="rounded-ctl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {error}
               </div>
             )}

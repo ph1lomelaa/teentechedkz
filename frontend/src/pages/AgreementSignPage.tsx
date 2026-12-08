@@ -147,7 +147,7 @@ export const AgreementSignPage: React.FC = () => {
   if (isLoading || !current) {
     return (
       <AuthShell eyebrow="Регламент" title="Загрузка…" wide hideHomeLink>
-        <p className="text-sm text-white/60">Проверяем регламенты…</p>
+        <p className="text-sm text-[#5E5645]">Проверяем регламенты…</p>
       </AuthShell>
     )
   }
@@ -171,18 +171,18 @@ export const AgreementSignPage: React.FC = () => {
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span className="rounded-full border border-[#FFD400]/30 bg-[#FFD400]/10 px-3 py-1 font-semibold text-[#FFD400]">
+          <span className="rounded-full border border-[#FFD400]/50 bg-[#FFD400]/15 px-3 py-1 font-semibold text-[#29261E]">
             Редакция {current.version}
           </span>
           {publishedAt && (
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-white/60">от {publishedAt}</span>
+            <span className="rounded-full border border-[#DED6C5] bg-[#F4F1E8] px-3 py-1 text-[#5E5645]">от {publishedAt}</span>
           )}
           {pending.length > 1 && (
-            <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-white/60">
+            <span className="flex items-center gap-1.5 rounded-full border border-[#DED6C5] bg-[#F4F1E8] px-3 py-1 text-[#5E5645]">
               Документ {index + 1} из {pending.length}
               <span className="ml-1 flex gap-1" aria-hidden="true">
                 {pending.map((a, i) => (
-                  <span key={a.id} className={cn('h-1.5 w-1.5 rounded-full', i < index ? 'bg-emerald-400' : i === index ? 'bg-[#FFD400]' : 'bg-white/20')} />
+                  <span key={a.id} className={cn('h-1.5 w-1.5 rounded-full', i < index ? 'bg-emerald-500' : i === index ? 'bg-[#FFD400]' : 'bg-[#DED6C5]')} />
                 ))}
               </span>
             </span>
@@ -190,12 +190,12 @@ export const AgreementSignPage: React.FC = () => {
         </div>
 
         {error && (
-          <div role="alert" className="rounded-ctl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-300">
+          <div role="alert" className="rounded-ctl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </div>
         )}
 
-        <section className="rounded-card border border-white/10 bg-white/[0.04] p-4 sm:p-5">
+        <section className="rounded-card border border-[#DED6C5] bg-[#FFFCF4] p-4 sm:p-5">
           <StepHeader n={1} done={viewed} title="Прочитайте документ">
             {current.file_name
               ? 'Откройте документ, прочитайте его целиком и нажмите «Я ознакомился».'
@@ -209,11 +209,11 @@ export const AgreementSignPage: React.FC = () => {
           )}
 
           {current.file_name && (
-            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3">
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#DED6C5] bg-[#F4F1E8] p-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#FFD400] text-black">
                 <FileText className="h-5 w-5" />
               </div>
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{current.file_name}</p>
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#29261E]">{current.file_name}</p>
               <button
                 type="button"
                 onClick={openPreview}
@@ -225,7 +225,7 @@ export const AgreementSignPage: React.FC = () => {
                 type="button"
                 onClick={handleDownload}
                 aria-label={`Скачать ${current.file_name}`}
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 px-3 text-xs font-bold text-white/70 transition hover:border-white/30 hover:text-white"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#DED6C5] px-3 text-xs font-bold text-[#5E5645] transition hover:border-[#29261E] hover:text-[#29261E]"
               >
                 <Download className="h-4 w-4" /> Скачать
               </button>
@@ -237,7 +237,7 @@ export const AgreementSignPage: React.FC = () => {
           onSubmit={handleSubmit}
           className={cn(
             'space-y-5 rounded-card border p-4 transition-opacity sm:p-5',
-            viewed ? 'border-white/10 bg-white/[0.04]' : 'border-white/5 bg-white/[0.02] opacity-60',
+            viewed ? 'border-[#DED6C5] bg-[#FFFCF4]' : 'border-[#DED6C5]/60 bg-[#F4F1E8]/60 opacity-60',
           )}
           aria-disabled={!viewed}
         >
@@ -264,7 +264,7 @@ export const AgreementSignPage: React.FC = () => {
           <label
             className={cn(
               'flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm leading-6 transition-colors',
-              checked ? 'border-emerald-400/40 bg-emerald-400/[0.07] text-white' : 'border-white/10 text-white/80 hover:border-white/20',
+              checked ? 'border-emerald-500/50 bg-emerald-500/[0.08] text-[#29261E]' : 'border-[#DED6C5] text-[#29261E]/80 hover:border-[#5E5645]',
               !viewed && 'cursor-not-allowed',
             )}
           >
@@ -289,8 +289,8 @@ export const AgreementSignPage: React.FC = () => {
             {loading ? 'Подписываем…' : index + 1 < pending.length ? 'Подписать и перейти к следующему' : 'Подписать регламент'}
           </button>
 
-          <p className="flex items-start gap-2 text-xs leading-5 text-white/45">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-white/40" />
+          <p className="flex items-start gap-2 text-xs leading-5 text-[#5E5645]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#5E5645]" />
             Подпись фиксирует дату и время, ваш IP-адрес и редакцию документа. Если регламент изменят, система попросит
             подписать новую редакцию.
           </p>
@@ -351,11 +351,11 @@ const StepHeader: React.FC<{ n: number; done: boolean; title: string; children: 
       {done ? <CheckCircle2 className="h-4 w-4" /> : n}
     </span>
     <div className="min-w-0">
-      <p className="text-sm font-bold text-white">
+      <p className="text-sm font-bold text-[#29261E]">
         {title}
         {done && <span className="sr-only"> — выполнено</span>}
       </p>
-      <p className="mt-0.5 text-xs leading-5 text-white/55">{children}</p>
+      <p className="mt-0.5 text-xs leading-5 text-[#5E5645]">{children}</p>
     </div>
   </div>
 )
