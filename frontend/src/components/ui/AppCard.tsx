@@ -28,7 +28,7 @@ export const AppCard = React.forwardRef<HTMLDivElement, AppCardProps>(
       className={cn(
         'rounded-card border p-[22px]',
         SURFACE_CLASS[colorPrefix],
-        hoverable && cn('transition hover:-translate-y-0.5', HOVER_CLASS[colorPrefix]),
+        hoverable && cn('transition-colors', HOVER_CLASS[colorPrefix]),
         className
       )}
       {...props}

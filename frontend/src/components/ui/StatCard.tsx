@@ -29,7 +29,7 @@ export const StatCard: React.FC<StatCardProps> = ({ icon, label, value, sub, war
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        `relative overflow-hidden rounded-card border ${borderClass} ${bgClass} p-5 text-left transition hover:-translate-y-0.5 ${accentDimClass}`,
+        `relative overflow-hidden rounded-card border ${borderClass} ${bgClass} p-5 text-left transition-colors ${accentDimClass}`,
         onClick && 'cursor-pointer w-full',
         className
       )}
@@ -38,7 +38,7 @@ export const StatCard: React.FC<StatCardProps> = ({ icon, label, value, sub, war
         {icon && <div className={accentClass}>{icon}</div>}
         {label}
       </div>
-      <div className={cn('mt-2.5 truncate font-display text-4xl font-black leading-none', valueClassName)} title={valueTitle ?? value}>{value}</div>
+      <div className={cn('mt-2.5 truncate font-display text-4xl font-extrabold leading-none', valueClassName)} title={valueTitle ?? value}>{value}</div>
       {sub && (
         <div className={cn('mt-1 text-xs', warn ? accentClass : goodClass)}>
           {sub}

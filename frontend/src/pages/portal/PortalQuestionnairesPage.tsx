@@ -160,7 +160,7 @@ function QuestionnaireCard({
           </div>
         )}
         <div className="flex items-center gap-2 mt-1.5">
-          <span className={`inline-flex items-center px-2 py-1 rounded-full text-[10px] font-bold ${
+          <span className={`inline-flex items-center px-2 py-1 rounded-md text-[10px] font-bold ${
             isNew
               ? 'bg-brand/15 text-brand'
               : 'bg-p-line text-p-muted'

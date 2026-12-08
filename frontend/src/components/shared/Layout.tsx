@@ -39,9 +39,8 @@ import { accessRequestsApi } from '@/api/accessRequests'
 import { financeApi, financeKeys } from '@/api/finance'
 import { useAuth } from '@/contexts/AuthContext'
 import { filterNavByPermission, type NavPermission } from '@/lib/navPermissions'
-import { useTheme } from '@/contexts/ThemeContext'
+import { useLightShellTheme } from '@/components/shared/useLightShellTheme'
 import { NotificationsBell } from '@/components/shared/NotificationsBell'
-import { ThemeToggle } from '@/components/shared/ThemeToggle'
 import { ShellSwitcher } from '@/components/shared/ShellSwitcher'
 import { FinanceHeaderSearch } from '@/components/finance/HeaderSearch'
 import { cn } from '@/lib/utils'
@@ -295,11 +294,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const { user, logout, can } = useAuth()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const { theme } = useTheme()
+  useLightShellTheme()
   // Раздел «Финансы» — строго светлый, без переключателя (ТЗ бухгалтера).
   // У финансиста весь интерфейс — этот раздел; у остальных — только /finance*.
   const isFinance = user?.role === 'finance_manager' || location.pathname === '/finance' || location.pathname.startsWith('/finance/')
-  const shellTheme = isFinance ? 'light' : theme
   const isAssistant = location.pathname === '/assistant' || location.pathname.startsWith('/assistant/')
   // Правка денег (из Notion или в платформе) — страницы раздела обновляются
   // сразу, не дожидаясь минутного опроса.
@@ -307,17 +305,6 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   useWsEvent('finance.changed', () => {
     if (isFinance) queryClient.invalidateQueries({ queryKey: financeKeys.all })
   })
-  useEffect(() => {
-    if (!isFinance) return
-    // Окна Radix рисуются вне оболочки и смотрят на атрибут <html>.
-    const root = document.documentElement
-    root.dataset.crmTheme = 'light'
-    root.dataset.theme = 'light'
-    return () => {
-      root.dataset.crmTheme = theme
-      root.dataset.theme = theme
-    }
-  }, [isFinance, theme])
   // main здесь — собственный скролл-контейнер, поэтому прокрутку приходится
   // восстанавливать руками: см. use-scroll-restoration.
   const mainRef = useRef<HTMLElement>(null)
@@ -353,6 +340,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     finance_review: financeCounters?.review ?? 0,
   }
   const breadcrumb = getBreadcrumb(location.pathname, user?.role ?? '')
+  const visiblePaths = new Set(navGroups.flatMap((group) => group.items.map((item) => item.path)))
 
   // Закрываем мобильное меню при переходе на другую страницу
   useEffect(() => {
@@ -370,7 +358,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   }, [mobileOpen])
 
   return (
-    <div data-theme={shellTheme} className="crm-shell flex h-[100dvh] min-w-0 overflow-hidden">
+    <div data-theme="light" className="crm-shell flex h-[100dvh] min-w-0 overflow-hidden">
       {/* Backdrop для мобильного меню */}
       {mobileOpen && (
         <div
@@ -495,7 +483,6 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             </div>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {!isFinance && <ThemeToggle />}
             <NotificationsBell countTone={isFinance ? 'danger' : 'brand'} finance={isFinance} />
           </div>
         </header>
@@ -515,6 +502,26 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             </React.Suspense>
           </div>
         </main>
+        <nav aria-label="Мобильная навигация" className="flex shrink-0 items-stretch border-t border-p-line bg-p-panel pb-[env(safe-area-inset-bottom)] lg:hidden">
+          {[
+            { label: 'Обзор', path: '/dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
+            { label: 'Ученики', path: '/students', icon: <Users className="h-5 w-5" /> },
+            { label: 'Чаты', path: '/telegram-inbox', icon: <MessageCircle className="h-5 w-5" /> },
+          ].filter((item) => visiblePaths.has(item.path)).map((item) => (
+            <Link key={item.path} to={item.path} className={cn('flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs text-p-muted', (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) && 'text-p-text font-semibold')}>
+              <span className={cn('grid h-6 w-6 place-items-center rounded-ctl', (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) && 'bg-brand text-black')}>{item.icon}</span>
+              {item.label}
+            </Link>
+          ))}
+          {navGroups.some((group) => group.group === 'РАБОТА') && (
+            <button type="button" onClick={() => setMobileOpen(true)} className="flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs text-p-muted">
+              <ListTodo className="h-5 w-5" />Работа
+            </button>
+          )}
+          <button type="button" onClick={() => setMobileOpen(true)} className="flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs text-p-muted">
+            <Menu className="h-5 w-5" />Ещё
+          </button>
+        </nav>
       </div>
     </div>
   )

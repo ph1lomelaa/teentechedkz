@@ -128,7 +128,7 @@ function QuestionnaireRow({ item, onOpen }: { item: WorkspaceQuestionnaireItem; 
       </div>
       <span
         className={cn(
-          'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide',
+          'shrink-0 rounded-md px-2.5 py-1 text-[10px] font-black uppercase tracking-wide',
           item.status === 'submitted' && 'bg-w-accent text-black',
           item.status === 'reviewed' && 'bg-w-good/15 text-w-good',
           item.status === 'sent' && 'border border-w-line text-w-muted',

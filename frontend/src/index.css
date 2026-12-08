@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;900&family=Manrope:wght@400;500;600;700;800&family=Archivo:wght@600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -118,7 +118,7 @@ html[data-crm-theme='light'] {
     overflow-x: hidden;
     overflow-x: clip;
     background-color: #0A0A0A;
-    font-family: 'Golos Text', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -381,20 +381,20 @@ html[data-crm-theme='light'] {
   /* Активные чипы фильтров в светлой теме. Контраст текста к фону ≈ 9:1. */
   --p-chip-bg: #FFF1A8;
   --p-chip-text: #4D3D00;
-  --crm-bg: #FAFAF7;
-  --crm-panel: #FFFFFF;
-  --crm-panel-soft: #F3F1EA;
-  --crm-line: #E3DFD4;
-  --crm-text: #17170F;
-  --crm-muted: #5A5A54;
-  --crm-muted-secondary: #6E6E68;
-  --ds-bg-rgb: 250 250 247;
-  --ds-panel-rgb: 255 255 255;
-  --ds-panel2-rgb: 243 241 234;
-  --ds-line-rgb: 227 223 212;
-  --ds-ink-rgb: 23 23 15;
-  --ds-muted-rgb: 90 90 84;
-  --ds-muted2-rgb: 110 110 104;
+  --crm-bg: #FBF8EF;
+  --crm-panel: #FFFCF4;
+  --crm-panel-soft: #F4F1E8;
+  --crm-line: #DED6C5;
+  --crm-text: #29261E;
+  --crm-muted: #5E5645;
+  --crm-muted-secondary: #5E5645;
+  --ds-bg-rgb: 251 248 239;
+  --ds-panel-rgb: 255 252 244;
+  --ds-panel2-rgb: 244 241 232;
+  --ds-line-rgb: 222 214 197;
+  --ds-ink-rgb: 41 38 30;
+  --ds-muted-rgb: 94 86 69;
+  --ds-muted2-rgb: 94 86 69;
   --ds-accent-text-rgb: 122 98 0;
   --ds-danger-rgb: 180 35 24;
   --ds-good-rgb: 61 122 32;
@@ -407,13 +407,13 @@ html[data-crm-theme='light'] {
   /* w-* прокси для светлой темы — см. комментарий в тёмном блоке. Значения
      совпадают с .workspace-shell[data-theme='light'], иначе одна и та же
      страница выглядела бы по-разному в двух оболочках. */
-  --w-bg-rgb: 250 250 247;
-  --w-panel-rgb: 255 255 255;
-  --w-panel2-rgb: 243 241 234;
-  --w-line-rgb: 227 223 212;
-  --w-ink-rgb: 23 23 15;
-  --w-muted-rgb: 90 90 84;
-  --w-muted2-rgb: 110 110 104;
+  --w-bg-rgb: 251 248 239;
+  --w-panel-rgb: 255 252 244;
+  --w-panel2-rgb: 244 241 232;
+  --w-line-rgb: 222 214 197;
+  --w-ink-rgb: 41 38 30;
+  --w-muted-rgb: 94 86 69;
+  --w-muted2-rgb: 94 86 69;
   --w-accent-rgb: 255 212 0;
   --w-accent-dim-rgb: 122 98 0;
   --w-accent-text-rgb: 122 98 0;
@@ -520,36 +520,36 @@ html[data-crm-theme='dark'] {
 }
 html[data-crm-theme='light'] {
   --dialog-overlay: rgb(0 0 0 / 0.6);
-  --p-bg: #FAFAF7;
-  --p-panel: #FFFFFF;
-  --p-panel2: #F3F1EA;
-  --p-line: #E7E3D9;
-  --p-text: #17170F;
-  --p-muted: #5A5A54;
-  --p-muted2: #6E6E68;
+  --p-bg: #FBF8EF;
+  --p-panel: #FFFCF4;
+  --p-panel2: #F4F1E8;
+  --p-line: #DED6C5;
+  --p-text: #29261E;
+  --p-muted: #5E5645;
+  --p-muted2: #5E5645;
   --p-good: #8BD46A;
   --p-accent: #FFD400;
   --p-accent-dim: #C9A800;
   --p-danger: #FF6B6B;
-  --w-bg-rgb: 250 250 247;
-  --w-panel-rgb: 255 255 255;
-  --w-panel2-rgb: 243 241 234;
-  --w-line-rgb: 231 227 217;
-  --w-ink-rgb: 23 23 15;
-  --w-muted-rgb: 90 90 84;
-  --w-muted2-rgb: 110 110 104;
+  --w-bg-rgb: 251 248 239;
+  --w-panel-rgb: 255 252 244;
+  --w-panel2-rgb: 244 241 232;
+  --w-line-rgb: 222 214 197;
+  --w-ink-rgb: 41 38 30;
+  --w-muted-rgb: 94 86 69;
+  --w-muted2-rgb: 94 86 69;
   --w-accent-rgb: 255 212 0;
   --w-accent-dim-rgb: 122 98 0;
   --w-accent-text-rgb: 122 98 0;
   --w-danger-rgb: 180 35 24;
   --w-good-rgb: 61 122 32;
-  --ds-bg-rgb: 250 250 247;
-  --ds-panel-rgb: 255 255 255;
-  --ds-panel2-rgb: 243 241 234;
-  --ds-line-rgb: 231 227 217;
-  --ds-ink-rgb: 23 23 15;
-  --ds-muted-rgb: 90 90 84;
-  --ds-muted2-rgb: 110 110 104;
+  --ds-bg-rgb: 251 248 239;
+  --ds-panel-rgb: 255 252 244;
+  --ds-panel2-rgb: 244 241 232;
+  --ds-line-rgb: 222 214 197;
+  --ds-ink-rgb: 41 38 30;
+  --ds-muted-rgb: 94 86 69;
+  --ds-muted2-rgb: 94 86 69;
   /* Статусные цвета групп заявок — окна рендерятся вне .crm-shell. */
   --st-attach-rgb: 22 101 52;
   --st-busy-rgb: 154 52 18;
@@ -827,23 +827,23 @@ html[data-crm-theme] :where([role='dialog'], [role='listbox'], [role='menu']) :w
   --w-good-rgb: 139 212 106;
 }
 .portal[data-theme='light'] {
-  --p-bg: #FAFAF7;
-  --p-panel: #FFFFFF;
-  --p-panel2: #F3F1EA;
-  --p-line: #E7E3D9;
-  --p-text: #17170F;
-  --p-muted: #5A5A54;
-  --p-muted2: #6E6E68;
+  --p-bg: #FBF8EF;
+  --p-panel: #FFFCF4;
+  --p-panel2: #F4F1E8;
+  --p-line: #DED6C5;
+  --p-text: #29261E;
+  --p-muted: #5E5645;
+  --p-muted2: #5E5645;
 }
 .workspace-shell[data-theme='light'],
 .portal[data-theme='light'] {
-  --w-bg: #FAFAF7;
-  --w-panel: #FFFFFF;
-  --w-panel2: #F3F1EA;
-  --w-line: #E7E3D9;
-  --w-ink: #17170F;
-  --w-muted: #6E6E68;
-  --w-muted2: #6E6E68;
+  --w-bg: #FBF8EF;
+  --w-panel: #FFFCF4;
+  --w-panel2: #F4F1E8;
+  --w-line: #DED6C5;
+  --w-ink: #29261E;
+  --w-muted: #5E5645;
+  --w-muted2: #5E5645;
   --w-accent: #FFD400;
   --w-accent-dim: #7A6200;
   --w-accent-text: #7A6200;
@@ -855,20 +855,20 @@ html[data-crm-theme] :where([role='dialog'], [role='listbox'], [role='menu']) :w
   --chat-outgoing-border: #D8BF4A;
   --chat-outgoing-text: #17170F;
   --chat-outgoing-muted: #655815;
-  --w-bg-rgb: 250 250 247;
-  --w-panel-rgb: 255 255 255;
-  --w-panel2-rgb: 243 241 234;
-  --w-line-rgb: 231 227 217;
-  --w-ink-rgb: 23 23 15;
-  --w-muted-rgb: 90 90 84;
-  --w-muted2-rgb: 110 110 104;
-  --ds-bg-rgb: 250 250 247;
-  --ds-panel-rgb: 255 255 255;
-  --ds-panel2-rgb: 243 241 234;
-  --ds-line-rgb: 231 227 217;
-  --ds-ink-rgb: 23 23 15;
-  --ds-muted-rgb: 90 90 84;
-  --ds-muted2-rgb: 110 110 104;
+  --w-bg-rgb: 251 248 239;
+  --w-panel-rgb: 255 252 244;
+  --w-panel2-rgb: 244 241 232;
+  --w-line-rgb: 222 214 197;
+  --w-ink-rgb: 41 38 30;
+  --w-muted-rgb: 94 86 69;
+  --w-muted2-rgb: 94 86 69;
+  --ds-bg-rgb: 251 248 239;
+  --ds-panel-rgb: 255 252 244;
+  --ds-panel2-rgb: 244 241 232;
+  --ds-line-rgb: 222 214 197;
+  --ds-ink-rgb: 41 38 30;
+  --ds-muted-rgb: 94 86 69;
+  --ds-muted2-rgb: 94 86 69;
   --w-accent-rgb: 255 212 0;
   --w-accent-dim-rgb: 122 98 0;
   --w-accent-text-rgb: 122 98 0;
@@ -1069,7 +1069,7 @@ html[data-crm-theme] :where([role='dialog'], [role='listbox'], [role='menu']) :w
 /* Светлая регистрация /join (14.11): шрифт и поля как в кабинете финансов. */
 .auth-light {
   color-scheme: light;
-  font-family: 'Golos Text', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
 .auth-light :where(h1, h2, p, span, div, button, input, select, label) { font-family: inherit; }
 .auth-light input,
@@ -1604,7 +1604,7 @@ html[data-crm-theme='light'],
 
 /* Roadmap uses the body typeface for Latin and Cyrillic alike. Keep these
    presentation rules scoped, including dialogs rendered through a portal. */
-.roadmap-ui { font-family: 'Golos Text', system-ui, -apple-system, sans-serif; }
+.roadmap-ui { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
 .roadmap-ui .font-display { font-family: inherit; }
 .roadmap-ui :is(.font-black, .font-extrabold, .font-bold, b) { font-weight: 600; }
 .roadmap-ui :is(h2, h3) { font-weight: 600; letter-spacing: -.02em; }
@@ -1614,7 +1614,7 @@ html[data-crm-theme='light'],
 /* One typeface throughout the student card, including its own portalled dialogs. */
 :is(.student-detail-card, .student-detail-dialog),
 :is(.student-detail-card, .student-detail-dialog) * {
-  font-family: 'Golos Text', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
 :is(.student-detail-card, .student-detail-dialog) :is(.font-black, .font-extrabold, .font-bold, b) { font-weight: 600; }
 .student-detail-meta > :is(span, .student-pipeline-status) {
@@ -1668,7 +1668,7 @@ html[data-crm-theme='light'],
   --fin-bad: #B42318;
   --fin-bad-bg: #FDEEEC;
   --fin-neutral-bg: #EFEEEA;
-  font-family: 'Golos Text', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-variant-numeric: tabular-nums;
   /* Крупнее обычного CRM: разделом работает человек, которому мелкий текст мешает. */
   font-size: 15px;

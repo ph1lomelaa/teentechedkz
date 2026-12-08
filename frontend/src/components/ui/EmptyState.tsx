@@ -42,10 +42,10 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <AppCard colorPrefix={colorPrefix} className={cn('px-4 py-8 text-center sm:px-8 sm:py-10', className)}>
-      <div className={cn('mx-auto grid h-16 w-16 place-items-center rounded-pill border', ICON_BOX_CLASS[colorPrefix])}>
+      <div className={cn('mx-auto grid h-16 w-16 place-items-center rounded-panel border', ICON_BOX_CLASS[colorPrefix])}>
         {icon || <Users className="h-6 w-6" />}
       </div>
-      <div className={cn('mt-5 font-display text-lg font-black', TITLE_CLASS[colorPrefix])}>{title}</div>
+      <div className={cn('mt-5 font-sans text-lg font-semibold', TITLE_CLASS[colorPrefix])}>{title}</div>
       {description && <div className={cn('mx-auto mt-2 max-w-md text-sm', TEXT_CLASS[colorPrefix])}>{description}</div>}
       {action && <div className="mt-5">{action}</div>}
     </AppCard>

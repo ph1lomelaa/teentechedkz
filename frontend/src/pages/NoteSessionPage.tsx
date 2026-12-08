@@ -922,7 +922,7 @@ export const NoteSessionPage: React.FC = () => {
 
       {finishing && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-6">
-          <div className={cn('flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl', inWorkspace ? 'border border-w-line bg-w-panel text-w-ink' : 'bg-white')}>
+          <div className={cn('flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-card shadow-2xl', inWorkspace ? 'border border-w-line bg-w-panel text-w-ink' : 'bg-white')}>
             <div className={cn('flex items-center gap-3 border-b px-6 py-4', inWorkspace ? 'border-w-line' : 'border-p-line')}>
               <Loader2 className={cn('h-5 w-5 animate-spin', inWorkspace ? 'text-w-accentText' : 'text-p-muted')} />
               <span className={cn('font-semibold', inWorkspace ? 'text-w-ink' : 'text-p-text')}>Формирую и сохраняю конспект...</span>

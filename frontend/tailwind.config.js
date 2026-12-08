@@ -18,9 +18,10 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Golos Text', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['Archivo', 'Manrope', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Manrope', 'system-ui', 'sans-serif'],
         manrope: ['Manrope', 'system-ui', 'sans-serif'],
+        mono: ['IBM Plex Mono', 'monospace'],
       },
       letterSpacing: {
         caps: '0.14em',
@@ -162,9 +163,9 @@ export default {
         // One shared radius scale for the whole app (workspace/portal/CRM):
         // controls (buttons/inputs/selects/chips) -> panels (dropdowns, nested
         // rows) -> cards (the one primary-surface radius) -> pills (full).
-        ctl: '10px',
-        panel: '14px',
-        card: '20px',
+        ctl: '6px',
+        panel: '8px',
+        card: '8px',
         pill: '9999px',
       },
       keyframes: {

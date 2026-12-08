@@ -266,8 +266,8 @@ export const NoteDetailPage: React.FC = () => {
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-p-muted">Итоги встречи · {formatDate(note.created_at)}</p>
           <h1 className="text-2xl font-bold tracking-tight text-p-text sm:text-3xl">{note.student_name || note.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-            <span className={cn('rounded-full px-3 py-1.5 font-medium', draft ? 'bg-amber-100 text-amber-900' : note.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{statusLabel}</span>
-            <span className="rounded-full border border-p-line px-3 py-1.5 text-p-muted">{note.published_to_student ? 'Виден ученику' : 'Только для команды'}</span>
+            <span className={cn('rounded-md px-3 py-1.5 font-medium', draft ? 'bg-amber-100 text-amber-900' : note.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{statusLabel}</span>
+            <span className="rounded-md border border-p-line px-3 py-1.5 text-p-muted">{note.published_to_student ? 'Виден ученику' : 'Только для команды'}</span>
           </div>
         </div>
         <div className="flex gap-2">
@@ -279,7 +279,7 @@ export const NoteDetailPage: React.FC = () => {
       {draft && <RecordingQualityBanner recording={note.recording} />}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <article className="note-paper min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-sm">
+        <article className="note-paper min-w-0 overflow-hidden rounded-card border border-slate-200 bg-white text-slate-900 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-8">
             <div className="flex gap-1" role="tablist" aria-label="Версия конспекта">
               {([{ value: 'mentor', label: 'Итог встречи' }, { value: 'student', label: 'Для ученика' }, { value: 'source', label: 'Расшифровка' }] as const).map(tab => <button key={tab.value} type="button" role="tab" aria-selected={view === tab.value} onClick={() => { setView(tab.value); setEditing(false) }} className={cn('rounded-xl px-3 py-2 text-sm font-medium transition', view === tab.value ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100')}>{tab.label}</button>)}
@@ -296,13 +296,13 @@ export const NoteDetailPage: React.FC = () => {
         </article>
 
         <aside className="space-y-4 lg:sticky lg:top-6">
-          <section className="rounded-2xl border border-p-line bg-p-panel p-5">
+          <section className="rounded-card border border-p-line bg-p-panel p-5">
             <div className="mb-3 flex items-center gap-2 text-p-text"><Check className="h-4 w-4" /><h2 className="font-semibold">{draft ? 'Проверка конспекта' : 'Конспект проверен'}</h2></div>
             <p className="mb-4 text-sm leading-6 text-p-muted">{draft ? 'Прочитайте итог встречи и версию для ученика. Затем одобрите конспект.' : note.status === 'approved' ? 'Можно отправить итог в кабинет ученика.' : 'Этот черновик отклонён.'}</p>
             {canControl && draft && note.student_id && <div className="space-y-2"><Button className="w-full" disabled={busy} onClick={approve}><Check className="mr-2 h-4 w-4" />{reviewMutation.isPending ? 'Сохраняем…' : 'Одобрить конспект'}</Button><Button variant="ghost" className="w-full text-p-muted" onClick={() => setRejectConfirmOpen(true)} disabled={busy}>Отклонить черновик</Button></div>}
             {note.reviewed_at && <p className="text-xs text-p-muted">Проверен {formatDate(note.reviewed_at)}</p>}
           </section>
-          {note.student_id && <section className="rounded-2xl border border-p-line bg-p-panel p-5">
+          {note.student_id && <section className="rounded-card border border-p-line bg-p-panel p-5">
             <div className="mb-3 flex items-center gap-2 text-p-text"><Send className="h-4 w-4" /><h2 className="font-semibold">Кабинет ученика</h2></div>
             <p className="mb-4 text-sm leading-6 text-p-muted">{note.published_to_student ? 'Ученик видит опубликованный конспект в разделе «Конспекты».' : draft ? 'После одобрения здесь появится кнопка отправки.' : 'Отправьте проверенную версию ученику.'}</p>
             {canControl && note.status === 'approved' && <div className="space-y-3">
@@ -312,8 +312,8 @@ export const NoteDetailPage: React.FC = () => {
               {note.published_to_student && <Button variant="ghost" className="w-full" disabled={unpublishMutation.isPending} onClick={() => unpublishMutation.mutate()}>Убрать из кабинета</Button>}
             </div>}
           </section>}
-          {preview.length > 0 && <section className="rounded-2xl border border-p-line bg-p-panel p-5"><h2 className="mb-3 font-semibold text-p-text">Обновления профиля <span className="text-p-muted">· {preview.length}</span></h2>{draft && canControl ? <div className="space-y-3">{preview.map(item => <label key={item.field} className="flex items-start gap-2 rounded-xl border border-p-line p-3 text-sm text-p-text"><input type="checkbox" checked={enabledChangeKeys.has(item.field)} onChange={() => setEnabledChangeKeys(current => { const next = new Set(current); if (next.has(item.field)) next.delete(item.field); else next.add(item.field); return next })} /><span className="min-w-0"><span className="block text-xs text-p-muted">{humanizeKey(item.field)}</span><span className="block mt-1 break-words">{humanizeValue(item.new_value)}</span></span></label>)}</div> : diff ? renderDiffPreview(diff.preview) : renderEntries(fieldChanges)}</section>}
-          {(profileNotes.length > 0 || (draft && canControl)) && <details className="rounded-2xl border border-p-line bg-p-panel p-5"><summary className="cursor-pointer font-semibold text-p-text">Заметки в профиль {profileNotes.length > 0 && `· ${profileNotes.length}`}</summary><div className="mt-4 space-y-3">{draft && canControl ? <>{editedProfileNotes.map((text, index) => <div key={index} className="flex gap-2"><Textarea aria-label={`Заметка ${index + 1}`} value={text} onChange={event => setEditedProfileNotes(current => current.map((value, i) => i === index ? event.target.value : value))} /><Button variant="ghost" size="sm" aria-label="Удалить заметку" onClick={() => setEditedProfileNotes(current => current.filter((_, i) => i !== index))}><X className="h-4 w-4" /></Button></div>)}<Button variant="outline" size="sm" onClick={() => setEditedProfileNotes(current => [...current, ''])}>Добавить заметку</Button></> : <>{profileNotes.map((text, index) => <p key={index} className="text-sm leading-6 text-p-text">{text}</p>)}<p className="text-xs text-p-muted">Сохранено в профиль: {savedNotesCount ?? profileNotes.length}</p></>}</div></details>}
+          {preview.length > 0 && <section className="rounded-card border border-p-line bg-p-panel p-5"><h2 className="mb-3 font-semibold text-p-text">Обновления профиля <span className="text-p-muted">· {preview.length}</span></h2>{draft && canControl ? <div className="space-y-3">{preview.map(item => <label key={item.field} className="flex items-start gap-2 rounded-xl border border-p-line p-3 text-sm text-p-text"><input type="checkbox" checked={enabledChangeKeys.has(item.field)} onChange={() => setEnabledChangeKeys(current => { const next = new Set(current); if (next.has(item.field)) next.delete(item.field); else next.add(item.field); return next })} /><span className="min-w-0"><span className="block text-xs text-p-muted">{humanizeKey(item.field)}</span><span className="block mt-1 break-words">{humanizeValue(item.new_value)}</span></span></label>)}</div> : diff ? renderDiffPreview(diff.preview) : renderEntries(fieldChanges)}</section>}
+          {(profileNotes.length > 0 || (draft && canControl)) && <details className="rounded-card border border-p-line bg-p-panel p-5"><summary className="cursor-pointer font-semibold text-p-text">Заметки в профиль {profileNotes.length > 0 && `· ${profileNotes.length}`}</summary><div className="mt-4 space-y-3">{draft && canControl ? <>{editedProfileNotes.map((text, index) => <div key={index} className="flex gap-2"><Textarea aria-label={`Заметка ${index + 1}`} value={text} onChange={event => setEditedProfileNotes(current => current.map((value, i) => i === index ? event.target.value : value))} /><Button variant="ghost" size="sm" aria-label="Удалить заметку" onClick={() => setEditedProfileNotes(current => current.filter((_, i) => i !== index))}><X className="h-4 w-4" /></Button></div>)}<Button variant="outline" size="sm" onClick={() => setEditedProfileNotes(current => [...current, ''])}>Добавить заметку</Button></> : <>{profileNotes.map((text, index) => <p key={index} className="text-sm leading-6 text-p-text">{text}</p>)}<p className="text-xs text-p-muted">Сохранено в профиль: {savedNotesCount ?? profileNotes.length}</p></>}</div></details>}
           <p className="flex items-center gap-2 px-1 text-xs text-p-muted"><FileText className="h-3.5 w-3.5" />Создан {formatDate(note.created_at)}</p>
         </aside>
       </div>

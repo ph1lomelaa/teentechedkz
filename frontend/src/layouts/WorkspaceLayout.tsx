@@ -35,9 +35,8 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { NotificationsBell } from '@/components/shared/NotificationsBell'
-import { ThemeToggle } from '@/components/shared/ThemeToggle'
 import { useAuth } from '@/contexts/AuthContext'
-import { useTheme } from '@/contexts/ThemeContext'
+import { useLightShellTheme } from '@/components/shared/useLightShellTheme'
 import { usersApi, notificationsApi } from '@/api/index'
 import { activitiesApi } from '@/api/activities'
 import { workspaceApi } from '@/api/workspace'
@@ -199,7 +198,7 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const { theme } = useTheme()
+  useLightShellTheme()
   const mentorId = searchParams.get('mentor_id') || ''
   // Browsing a specific mentor's workspace (mentor_id filter + preview banner)
   // is an admin/mzk-only capability — only they can look at *someone else's* cabinet.
@@ -301,7 +300,7 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
 
         <div className="mt-3 shrink-0 px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">КАБИНЕТ</div>
         <ScrollFadeNav aria-label="Разделы кабинета" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pb-4">
-          {isLoading ? <div aria-label="Загрузка меню" className="space-y-3 px-3 py-2">{Array.from({length:10},(_,i)=><div key={i} className="h-9 animate-pulse rounded-ctl bg-white/10" />)}</div> : navGroups.flatMap((group) => group.items).map((item) => {
+          {isLoading ? <div aria-label="Загрузка меню" className="space-y-3 px-3 py-2">{Array.from({length:10},(_,i)=><div key={i} className="h-9 animate-pulse rounded-ctl bg-white/10" />)}</div> : navGroups.map((group) => <div key={group.group}><div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">{group.group}</div>{group.items.map((item) => {
             const active =
               location.pathname === item.path ||
               (item.path !== '/workspace' && location.pathname.startsWith(item.path))
@@ -312,7 +311,7 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
                   ? reviewCount
                   : 0
             return <WorkspaceNavLink key={item.path} item={item} to={workspaceTo(item.path)} active={active} badge={badge} />
-          })}
+          })}</div>)}
         </ScrollFadeNav>
 
         <div className="mt-2 shrink-0 border-t border-white/10 pt-3.5">
@@ -343,7 +342,7 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
   )
 
   return (
-    <div className="portal workspace-shell grid min-h-[100dvh] min-w-0 overflow-x-clip bg-w-bg text-w-ink lg:grid-cols-[248px_1fr]" data-theme={theme}>
+    <div className="portal workspace-shell grid min-h-[100dvh] min-w-0 overflow-x-clip bg-w-bg text-w-ink lg:grid-cols-[248px_1fr]" data-theme="light">
       <a href="#workspace-main" className="fixed left-3 top-3 z-[100] -translate-y-20 rounded-lg bg-w-accent px-4 py-2 font-bold text-black transition focus:translate-y-0">
         Перейти к содержимому
       </a>
@@ -385,7 +384,6 @@ export const WorkspaceLayout: React.FC<{ children: React.ReactNode }> = ({ child
             </div>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
-            <ThemeToggle variant="portal" />
             <NotificationsBell variant="portal" />
             <div className="hidden items-center gap-2 rounded-full border border-w-line bg-w-panel px-2 py-1.5 sm:flex">
               <span className="max-w-[180px] truncate text-[11px] font-semibold text-w-muted">

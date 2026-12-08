@@ -16,9 +16,9 @@ const LABEL_CLASS: Record<ColorPrefix, string> = {
 }
 
 const FIELD_CLASS: Record<ColorPrefix, string> = {
-  ds: 'border-ds-line bg-ds-panel2 text-ds-ink placeholder-ds-muted2 focus:border-ds-accent-dim',
-  p: 'border-p-line bg-p-panel2 text-p-text placeholder-p-muted2 focus:border-p-accent-dim',
-  w: 'border-w-line bg-w-panel2 text-w-ink placeholder-w-muted2 focus:border-w-accentDim',
+  ds: 'border-ds-line bg-ds-panel text-ds-ink placeholder-ds-muted2 focus:border-ds-accent-dim',
+  p: 'border-p-line bg-p-panel text-p-text placeholder-p-muted2 focus:border-p-accent-dim',
+  w: 'border-w-line bg-w-panel text-w-ink placeholder-w-muted2 focus:border-w-accentDim',
 }
 
 const DANGER_CLASS: Record<ColorPrefix, string> = {
@@ -38,7 +38,7 @@ export const AppInput = React.forwardRef<HTMLInputElement, AppInputProps>(
     return (
       <label className="block">
         {label && (
-          <span className={cn('mb-1.5 block text-2xs font-bold uppercase tracking-widest', LABEL_CLASS[colorPrefix])}>
+          <span className={cn('mb-1.5 block text-xs font-semibold', LABEL_CLASS[colorPrefix])}>
             {label}
             {required && <span className={cn('ml-1', DANGER_CLASS[colorPrefix])}>*</span>}
           </span>

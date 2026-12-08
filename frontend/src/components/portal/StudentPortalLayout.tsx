@@ -25,11 +25,10 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { filterNavByPermission, type NavPermission } from '@/lib/navPermissions'
-import { useTheme } from '@/contexts/ThemeContext'
+import { useLightShellTheme } from '@/components/shared/useLightShellTheme'
 import { cn } from '@/lib/utils'
 import { NotificationsBell } from '@/components/shared/NotificationsBell'
 import { ScrollFadeNav } from '@/components/shared/ScrollFadeNav'
-import { ThemeToggle } from '@/components/shared/ThemeToggle'
 import { notificationsApi } from '@/api'
 import { UserAvatar } from '@/components/shared/ChatPrimitives'
 
@@ -140,7 +139,7 @@ export const StudentPortalLayout: React.FC<{ children: React.ReactNode }> = ({ c
   const currentSection = portalSections.find((section) => section.children.some((path) => location.pathname === path || location.pathname.startsWith(path + '/')))
   const sectionItems = currentSection ? filterNavByPermission([{ group: 'section', items: originalItems.filter((item) => currentSection.children.includes(item.path)) }], can).flatMap((group) => group.items) : []
   const [mobileOpen, setMobileOpen] = useState(false)
-  const { theme } = useTheme()
+  useLightShellTheme()
 
   useEffect(() => setMobileOpen(false), [location.pathname])
   useEffect(() => {
@@ -213,7 +212,6 @@ export const StudentPortalLayout: React.FC<{ children: React.ReactNode }> = ({ c
       </ScrollFadeNav>
 
       <div className="mt-auto border-t border-white/10 pt-3">
-        <div className="mb-2 flex items-center justify-between px-3 text-sm font-semibold text-white/70"><span>{theme === 'dark' ? 'Тёмная тема' : 'Светлая тема'}</span><ThemeToggle variant="portal" /></div>
         <Link to="/portal/profile" className="mb-2 flex min-w-0 items-center gap-3 rounded-ctl border border-white/10 px-3 py-3 text-white/80 hover:bg-white/[0.06]"><UserAvatar name={user?.name || 'Студент'} className="h-8 w-8" /><span className="min-w-0"><span className="block truncate text-sm font-bold">{user?.name || 'Студент'}</span><span className="block text-xs text-white/60">Мой профиль</span></span></Link>
         <button
           onClick={() => logout()}
@@ -227,7 +225,7 @@ export const StudentPortalLayout: React.FC<{ children: React.ReactNode }> = ({ c
   )
 
   return (
-    <div className="portal relative min-h-[100dvh] min-w-0 overflow-x-clip" data-theme={theme}>
+    <div className="portal relative min-h-[100dvh] min-w-0 overflow-x-clip" data-theme="light">
       {/* Yellow radial blur glow background */}
       <div className="pointer-events-none absolute left-1/2 top-20 h-[560px] w-[560px] -translate-x-1/2 rounded-full bg-p-accent/[0.05] blur-3xl" />
 
@@ -264,7 +262,6 @@ export const StudentPortalLayout: React.FC<{ children: React.ReactNode }> = ({ c
               <b className="text-p-text font-semibold">{breadcrumbFor(location.pathname)}</b>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
-              <ThemeToggle variant="portal" />
               <NotificationsBell variant="portal" />
               <div className="hidden items-center gap-2 rounded-full border border-p-line bg-p-panel px-2 py-1.5 sm:flex">
                 <span className="max-w-[140px] truncate text-[11px] font-semibold text-p-muted">Студент · {user?.name || 'Пользователь'}</span>

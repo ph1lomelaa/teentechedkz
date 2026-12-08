@@ -123,7 +123,7 @@ export const PortalNotesPage: React.FC = () => {
                       type="button"
                       onClick={() => setSelectedId(n.id)}
                       className={cn(
-                        'w-full flex items-center gap-3 border rounded-2xl p-4 text-left transition-colors',
+                        'w-full flex items-center gap-3 border rounded-card p-4 text-left transition-colors',
                         active
                           ? 'border-p-accent bg-p-accent/10 shadow-sm'
                           : 'border-p-line bg-p-panel hover:bg-p-panel2',
@@ -160,12 +160,12 @@ export const PortalNotesPage: React.FC = () => {
   ) : detailLoading || !detail ? (
     <p className="text-sm text-p-muted">Загрузка…</p>
   ) : (
-    <article className="note-paper overflow-hidden rounded-3xl border border-slate-200 bg-white text-slate-900 shadow-sm">
+    <article className="note-paper overflow-hidden rounded-card border border-slate-200 bg-white text-slate-900 shadow-sm">
       <div className="border-b border-slate-100 p-5 sm:p-8">
         <button type="button" onClick={() => setSelectedId(null)} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 lg:hidden"><ChevronLeft className="h-4 w-4" />Все конспекты</button>
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">Итоги встречи · {fmt(detail.published_at || detail.created_at)}</p>
         <h2 className="text-2xl font-bold leading-tight tracking-tight">{detail.title}</h2>
-        <span className="mt-4 inline-flex rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">Проверено ментором</span>
+        <span className="mt-4 inline-flex rounded-md bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">Проверено ментором</span>
       </div>
       <div className="p-5 sm:p-8"><NoteReader markdown={detail.summary_markdown} /></div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-8"><p className="text-xs text-slate-500">Сохраните итог, чтобы вернуться к нему перед следующей встречей.</p><button type="button" className="inline-flex items-center gap-2 text-sm font-semibold" onClick={() => {

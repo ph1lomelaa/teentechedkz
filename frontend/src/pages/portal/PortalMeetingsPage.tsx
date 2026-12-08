@@ -175,7 +175,7 @@ const MeetingCard: React.FC<{ m: Meeting; upcoming?: boolean }> = ({ m, upcoming
       {m.description && <p className="mt-1 text-[11px] text-p-muted2">{m.description}</p>}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        <span className={`rounded-full px-2.5 py-1 text-[10px] font-black ${statusTone(m.status)}`}>{statusLabel(m.status)}</span>
+        <span className={`rounded-md px-2.5 py-1 text-[10px] font-black ${statusTone(m.status)}`}>{statusLabel(m.status)}</span>
         {upcoming && m.meeting_link && (
           <a
             href={m.meeting_link}

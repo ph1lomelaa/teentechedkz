@@ -195,7 +195,7 @@ export const AgreementSignPage: React.FC = () => {
           </div>
         )}
 
-        <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5">
+        <section className="rounded-card border border-white/10 bg-white/[0.04] p-4 sm:p-5">
           <StepHeader n={1} done={viewed} title="Прочитайте документ">
             {current.file_name
               ? 'Откройте документ, прочитайте его целиком и нажмите «Я ознакомился».'
@@ -236,7 +236,7 @@ export const AgreementSignPage: React.FC = () => {
         <form
           onSubmit={handleSubmit}
           className={cn(
-            'space-y-5 rounded-2xl border p-4 transition-opacity sm:p-5',
+            'space-y-5 rounded-card border p-4 transition-opacity sm:p-5',
             viewed ? 'border-white/10 bg-white/[0.04]' : 'border-white/5 bg-white/[0.02] opacity-60',
           )}
           aria-disabled={!viewed}
@@ -299,7 +299,7 @@ export const AgreementSignPage: React.FC = () => {
 
       {previewOpen && createPortal(
         <div className="fixed inset-0 z-[80] flex items-stretch justify-center bg-black/80 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Превью документа">
-          <div className="flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#151515] shadow-2xl">
+          <div className="flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-card border border-white/15 bg-[#151515] shadow-2xl">
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
               <div>
                 <p className="text-sm font-bold text-white">Превью документа</p>

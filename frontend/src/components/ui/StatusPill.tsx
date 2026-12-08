@@ -72,7 +72,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({
     <span
       data-roadmap-badge={status}
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md',
         baseClasses,
         getClassForStatus(status, colorPrefix),
         className

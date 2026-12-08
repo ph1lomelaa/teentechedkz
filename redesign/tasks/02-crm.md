@@ -89,4 +89,5 @@ cd frontend
 npm run redesign:check -- --route /students    # по каждому адресу секции
 npx tsc --noEmit -p . && npm run lint && npx vitest run && npm run redesign:check
 ```
-Роли для проверки вживую (логины — в README): админ, МЗК, академ-хед, ментор, финансист. Светлая/тёмная, 1440/390. После 2.6 — отчёт → `redesign/reports/02-crm.md`, дальше задание 03.
+Роли для проверки вживую (логины — в README): админ, МЗК, академ-хед, ментор, финансист. Тема одна — светлая, 1440/390.
+После 2.6 — отчёт → `redesign/reports/02-crm.md`, дальше задание 03.

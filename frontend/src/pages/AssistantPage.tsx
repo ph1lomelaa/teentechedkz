@@ -389,7 +389,7 @@ export function AssistantPage() {
                       key={e}
                       type="button"
                       onClick={() => send(e)}
-                      className="group flex items-start gap-3 rounded-2xl border border-ds-line bg-ds-panel/50 px-4 py-3 text-left text-sm text-ds-muted transition hover:border-ds-accent/50 hover:bg-ds-panel hover:text-ds-ink"
+                      className="group flex items-start gap-3 rounded-card border border-ds-line bg-ds-panel/50 px-4 py-3 text-left text-sm text-ds-muted transition hover:border-ds-accent/50 hover:bg-ds-panel hover:text-ds-ink"
                     >
                       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-ds-accentText" />
                       <span>{e}</span>
@@ -430,7 +430,7 @@ export function AssistantPage() {
 
       {dragging && (
         <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-ds-bg/80 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-ds-accent/70 bg-ds-panel px-12 py-10 text-center">
+          <div className="flex flex-col items-center gap-3 rounded-card border-2 border-dashed border-ds-accent/70 bg-ds-panel px-12 py-10 text-center">
             <ImagePlus className="h-9 w-9 text-ds-accentText" />
             <div className="text-base font-semibold text-ds-ink">Отпустите, чтобы прикрепить</div>
             <div className="text-sm text-ds-muted">Фото, PDF, DOCX, XLSX, TXT — до 10 файлов</div>

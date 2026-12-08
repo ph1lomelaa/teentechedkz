@@ -408,7 +408,7 @@ export const NotesPage: React.FC = () => {
                         </span>
                       </span>
                       {group.pending > 0 && (
-                        <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                        <span className="shrink-0 rounded-md bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
                           {group.pending} ждут проверки
                         </span>
                       )}
@@ -427,9 +427,9 @@ export const NotesPage: React.FC = () => {
                                   <Link to={`/notes/session/${session.id}`} className="truncate font-medium text-p-text underline-offset-4 hover:underline">
                                     {session.title}
                                   </Link>
-                                  {pill && <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', pill.cls)}>{pill.label}</span>}
+                                  {pill && <span className={cn('rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', pill.cls)}>{pill.label}</span>}
                                   {note?.status === 'draft' && session.quality === 'incomplete' && (
-                                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Запись неполная</span>
+                                    <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Запись неполная</span>
                                   )}
                                 </div>
                                 <p className="mt-0.5 text-xs text-p-muted2">
@@ -464,7 +464,7 @@ export const NotesPage: React.FC = () => {
                                   <Link to={`/notes/${note.id}`} className="truncate font-medium text-p-text underline-offset-4 hover:underline">
                                     {note.title}
                                   </Link>
-                                  {pill && <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', pill.cls)}>{pill.label}</span>}
+                                  {pill && <span className={cn('rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', pill.cls)}>{pill.label}</span>}
                                 </div>
                                 <p className="mt-0.5 text-xs text-p-muted2">{formatDate(note.created_at)} · {note.published_to_student ? 'Виден ученику' : 'Только для команды'}</p>
                                 <p className="mt-1 line-clamp-1 text-sm text-p-muted">{stripMarkdown(note.summary_markdown)}</p>

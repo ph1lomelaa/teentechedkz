@@ -34,7 +34,7 @@ export const UrgencyBadge: React.FC<UrgencyBadgeProps> = ({ dueDate, status, siz
   return (
     <span
       className={cn(
-        'inline-flex items-center whitespace-nowrap rounded-pill font-medium uppercase tracking-wide',
+        'inline-flex items-center whitespace-nowrap rounded-ctl font-medium uppercase tracking-wide',
         baseClasses,
         CLASSES[urgency],
         className

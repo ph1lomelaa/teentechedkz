@@ -19,7 +19,7 @@ export const AppSelect = React.forwardRef<HTMLSelectElement, AppSelectProps>(
       ref={ref}
       aria-label={ariaLabel || 'Выбор значения'}
       className={cn(
-        'min-h-10 rounded-ctl border px-3 text-sm font-bold outline-none transition focus-visible:ring-2',
+        'min-h-10 rounded-ctl border px-3 text-sm font-normal outline-none transition focus-visible:ring-2',
         CLASS[colorPrefix],
         className,
       )}

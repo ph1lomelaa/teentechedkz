@@ -32,16 +32,16 @@ export const RoadmapCard: React.FC<RoadmapCardProps> = ({
   colorPrefix = 'p',
   className,
 }) => {
-  const bgClass = colorPrefix === 'p' ? 'from-[#161616] to-[#111111]' : 'from-[#0a1a2e] to-[#050f1a]'
+  const bgClass = colorPrefix === 'p' ? 'bg-p-panel' : 'bg-w-panel'
   const textClass = colorPrefix === 'p' ? 'text-p-text' : 'text-w-ink'
   const accentClass = colorPrefix === 'p' ? 'text-p-accent-text' : 'text-w-accent'
-  const barBgClass = colorPrefix === 'p' ? 'bg-p-panel' : 'bg-w-panel'
+  const barBgClass = colorPrefix === 'p' ? 'bg-p-panel2' : 'bg-w-panel2'
   const chipBgClass = colorPrefix === 'p' ? 'bg-p-accent/15 text-p-accent-text' : 'bg-w-accent/15 text-w-accent'
 
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-card border border-opacity-20 bg-gradient-to-br p-[22px]',
+        'relative overflow-hidden rounded-card border p-[22px]',
         bgClass,
         'border-p-line',
         className
@@ -66,23 +66,23 @@ export const RoadmapCard: React.FC<RoadmapCardProps> = ({
               {year} · {country}
             </p>
           </div>
-          <div className={cn('whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold', chipBgClass)}>
+          <div className={cn('whitespace-nowrap rounded-ctl px-3 py-1 text-[11px] font-bold', chipBgClass)}>
             {year}
           </div>
         </div>
 
         {/* Meta chips */}
         <div className="mb-5 flex flex-wrap gap-2">
-          <div className={cn('rounded-full px-3 py-1.5 text-[11px] font-bold', chipBgClass)}>
+          <div className={cn('rounded-ctl px-3 py-1.5 text-[11px] font-bold', chipBgClass)}>
             {degree}
           </div>
           {mentor && (
-            <div className={cn('rounded-full px-3 py-1.5 text-[11px] font-bold', chipBgClass)}>
+            <div className={cn('rounded-ctl px-3 py-1.5 text-[11px] font-bold', chipBgClass)}>
               Ментор: {mentor.name}
             </div>
           )}
           {student && (
-            <div className={cn('rounded-full px-3 py-1.5 text-[11px] font-bold opacity-60', chipBgClass)}>
+            <div className={cn('rounded-ctl px-3 py-1.5 text-[11px] font-bold opacity-60', chipBgClass)}>
               {student.name}
             </div>
           )}

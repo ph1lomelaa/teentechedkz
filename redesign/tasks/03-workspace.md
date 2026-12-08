@@ -2,7 +2,7 @@
 
 Кадры: [`figma-frames.md` → «03 · Кабинет сотрудника»](../figma-frames.md) (страница `474:10053`) +
 мобильные «Кабинет · моб» (страница `569:49`). Чек-лист: [`registry/workspace.md`](../registry/workspace.md).
-Светлая и тёмная тема. Файлы — `frontend/src/pages/workspace/…`, если не указано иное.
+Только светлая тема (переключатель темы не показывать). Файлы — `frontend/src/pages/workspace/…`, если не указано иное.
 Многие экраны общие с CRM (тот же компонент) — после правки проверить оба адреса.
 
 ## 3.1 Главная, ученики, roadmap, Portfolio UP
@@ -81,6 +81,6 @@ cd frontend
 npm run redesign:check -- --route /workspace/students
 npx tsc --noEmit -p . && npm run lint && npx vitest run && npm run redesign:check
 ```
-Вживую: ментор `demo.mentor@…`, академ-хед `demo.head@…` (видит «Только руководитель»), МЗК; Portfolio UP — `portfolio.preview.mentor@…`. Светлая/тёмная, 1440/390.
+Вживую: ментор `demo.mentor@…`, академ-хед `demo.head@…` (видит «Только руководитель»), МЗК; Portfolio UP — `portfolio.preview.mentor@…`. Тема одна — светлая, 1440/390.
 Если меняются названия пунктов меню — поправить `backend/app/services/assistant/platform_help.py`.
 Отчёт → `redesign/reports/03-workspace.md`, отметка в `PROGRESS.md`, дальше задание 04.

@@ -200,7 +200,7 @@ export const WorkspaceNotesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
         >
           <div className="space-y-2">
             {items.map((item) => item.kind === 'session' ? (
-              <Link key={item.id} to={`/workspace/meetings/session/${item.session.id}`} className="block rounded-2xl border border-w-line bg-w-panel2 p-5 transition hover:border-w-accentDim">
+              <Link key={item.id} to={`/workspace/meetings/session/${item.session.id}`} className="block rounded-card border border-w-line bg-w-panel2 p-5 transition hover:border-w-accentDim">
                 <div className="truncate text-sm font-bold text-w-ink">{item.session.title}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-w-muted">
                   <span>{item.session.student_name}</span>
@@ -224,7 +224,7 @@ export const WorkspaceNotesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
                 {item.session.latest_transcript && <div className="mt-2 line-clamp-2 text-xs text-w-muted">{item.session.latest_transcript}</div>}
               </Link>
             ) : (
-              <Link key={item.id} to={`/workspace/meetings/notes/${item.note.id}`} className="block rounded-2xl border border-w-line bg-w-panel2 p-5 transition hover:border-w-accentDim">
+              <Link key={item.id} to={`/workspace/meetings/notes/${item.note.id}`} className="block rounded-card border border-w-line bg-w-panel2 p-5 transition hover:border-w-accentDim">
                 <div className="truncate text-sm font-bold text-w-ink">{item.note.title}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-w-muted">
                   <span>{item.note.student_name || 'Без студента'}</span>
