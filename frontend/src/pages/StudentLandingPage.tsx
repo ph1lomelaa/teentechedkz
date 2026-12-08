@@ -184,7 +184,7 @@ export function StudentLandingPage() {
       </section>
 
       {/* WHAT'S INSIDE */}
-      <section id="inside" className="scroll-mt-16 border-t border-[#DED6C5] bg-[#F4F1E8] px-6 py-24 md:px-8 md:py-32">
+      <section id="inside" className="scroll-mt-16 border-t border-[#DED6C5] px-6 py-24 md:px-8 md:py-32">
         <div className="mx-auto max-w-[1200px]">
           <Reveal className="mb-14 text-center">
             <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">Что внутри</p>
@@ -193,15 +193,15 @@ export function StudentLandingPage() {
             </h2>
           </Reveal>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-9 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {PORTAL_FEATURES.map((f, i) => (
               <Reveal key={f.title} delay={(i % 3) * 100}>
-                <div className="h-full rounded-card border border-[#DED6C5] bg-[#FFFCF4] p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#FFD400]">
-                  <span className="mb-5 grid h-11 w-11 place-items-center rounded-lg bg-[#FFD400]">
-                    <f.icon className="h-5 w-5 text-black" strokeWidth={1.75} />
-                  </span>
-                  <h3 className="mb-2 text-lg font-bold tracking-tight text-[#29261E]">{f.title}</h3>
-                  <p className="text-sm leading-relaxed text-[#5E5645]">{f.desc}</p>
+                <div className="border-t border-[#DED6C5] pt-3">
+                  <p className="font-mono text-xs font-medium tracking-[0.18em] text-[#5E5645]">
+                    {String(i + 1).padStart(2, '0')}
+                  </p>
+                  <h3 className="mt-2 text-lg font-bold tracking-tight text-[#29261E] sm:text-[22px]">{f.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#5E5645]">{f.desc}</p>
                 </div>
               </Reveal>
             ))}
@@ -210,25 +210,28 @@ export function StudentLandingPage() {
       </section>
 
       {/* HOW TO GET ACCESS */}
-      <section id="access" className="scroll-mt-16 border-t border-[#DED6C5] px-6 py-24 md:px-8 md:py-32">
-        <div className="mx-auto max-w-[1000px]">
-          <Reveal className="mb-14 text-center">
-            <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">Доступ</p>
-            <h2 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">Как получить доступ</h2>
+      <section id="access" className="scroll-mt-16 px-6 py-24 md:px-8 md:py-32">
+        <div className="mx-auto max-w-[1000px] rounded-[32px] bg-[#F9EDBA] px-6 py-10 sm:px-10 sm:py-12 md:rounded-[40px]">
+          <Reveal className="mb-10">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">Доступ</p>
+            <h2 className="mt-2 font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">Как получить доступ</h2>
           </Reveal>
 
-          <div className="grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-6">
+          <div className="grid grid-cols-1 gap-7 md:grid-cols-3 md:gap-8">
             {ACCESS_STEPS.map((step, i) => (
               <Reveal key={step.title} delay={i * 100}>
-                <div className="relative text-center">
-                  <span className="mx-auto mb-4 grid h-10 w-10 place-items-center rounded-full bg-[#FFD400] text-black">
-                    <step.icon className="h-5 w-5" strokeWidth={2.2} />
+                <div className="border-t border-[#CDBD82] pt-3">
+                  <span
+                    className={
+                      i === 0
+                        ? 'inline-grid h-9 w-9 place-items-center rounded-full bg-[#29261E] text-[#FFFCF4]'
+                        : 'inline-grid h-9 w-9 place-items-center rounded-full bg-[#FFFCF4] text-[#29261E]'
+                    }
+                  >
+                    <step.icon className="h-4 w-4" strokeWidth={2.2} />
                   </span>
-                  {i < ACCESS_STEPS.length - 1 && (
-                    <span className="absolute left-[calc(50%+20px)] right-0 top-5 hidden h-px bg-gradient-to-r from-[#FFD400] to-[#DED6C5] md:block" />
-                  )}
-                  <h3 className="mb-2 text-lg font-bold tracking-tight text-[#29261E]">{step.title}</h3>
-                  <p className="text-sm leading-relaxed text-[#5E5645]">{step.desc}</p>
+                  <h3 className="mt-2 text-lg font-bold tracking-tight text-[#29261E]">{step.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#5E5645]">{step.desc}</p>
                 </div>
               </Reveal>
             ))}
@@ -237,17 +240,17 @@ export function StudentLandingPage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="scroll-mt-16 border-t border-[#DED6C5] bg-[#F4F1E8] px-6 py-24 md:px-8 md:py-32">
+      <section id="faq" className="scroll-mt-16 border-t border-[#DED6C5] px-6 py-24 md:px-8 md:py-32">
         <div className="mx-auto max-w-[760px]">
-          <Reveal className="mb-14 text-center">
+          <Reveal className="mb-10 text-left">
             <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">FAQ</p>
             <h2 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">Частые вопросы</h2>
           </Reveal>
 
-          <div className="space-y-4">
+          <div className="divide-y divide-[#DED6C5] border-t border-[#DED6C5]">
             {FAQ.map((item, i) => (
               <Reveal key={item.q} delay={i * 100}>
-                <div className="rounded-card border border-[#DED6C5] bg-[#FFFCF4] p-6">
+                <div className="py-6">
                   <h3 className="mb-2 text-base font-bold tracking-tight text-[#29261E]">{item.q}</h3>
                   <p className="text-sm leading-relaxed text-[#5E5645]">{item.a}</p>
                 </div>

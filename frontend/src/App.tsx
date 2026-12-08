@@ -320,9 +320,9 @@ export class AppErrorBoundary extends React.Component<
     if (!this.state.error) return this.props.children
 
     return (
-      <div className="min-h-screen bg-[#0A0A0A] px-6 py-10 text-white">
-        <div className="mx-auto max-w-xl rounded-card border border-white/10 bg-[#141414] p-6 shadow-2xl">
-          <div className="text-[11px] font-black uppercase tracking-[0.24em] text-[#FFD400]">
+      <div className="min-h-screen bg-[#FBF8EF] px-6 py-10 text-[#29261E]">
+        <div className="mx-auto max-w-xl rounded-card border border-[#DED6C5] bg-[#FFFCF4] p-6 shadow-lg">
+          <div className="text-[11px] font-black uppercase tracking-[0.24em] text-[#5E5645]">
             TeenTechEd
           </div>
           <h1 className="mt-3 font-display text-2xl font-black">
@@ -330,12 +330,12 @@ export class AppErrorBoundary extends React.Component<
               ? 'Восстанавливаем страницу'
               : 'Экран не открылся'}
           </h1>
-          <p className="mt-2 text-sm leading-6 text-white/65">
+          <p className="mt-2 text-sm leading-6 text-[#5E5645]">
             {isRecoverableAppError(this.state.error)
               ? 'Вкладка потеряла актуальное состояние. Портал попробует обновиться один раз автоматически; данные на сервере не потеряются.'
               : 'Страница упала в runtime. Теперь вместо белого экрана показываем ошибку, чтобы её можно было быстро исправить.'}
           </p>
-          <pre className="mt-4 max-h-52 overflow-auto rounded-panel border border-white/10 bg-black/40 p-3 text-xs text-white/70">
+          <pre className="mt-4 max-h-52 overflow-auto rounded-panel border border-[#DED6C5] bg-[#F4F1E8] p-3 text-xs text-[#5E5645]">
             {this.state.error.message}
           </pre>
           <div className="mt-5 flex flex-wrap gap-2">
@@ -348,14 +348,14 @@ export class AppErrorBoundary extends React.Component<
             </button>
             <a
               href="/workspace"
-              className="rounded-ctl border border-white/15 px-4 py-2 text-xs font-bold text-white/75 hover:text-white"
+              className="rounded-ctl border border-[#DED6C5] px-4 py-2 text-xs font-bold text-[#5E5645] hover:text-[#29261E]"
             >
               В кабинет
             </a>
             <button
               type="button"
               onClick={resetClientStateAndOpenLogin}
-              className="rounded-ctl border border-white/15 px-4 py-2 text-xs font-bold text-white/75 hover:text-white"
+              className="rounded-ctl border border-[#DED6C5] px-4 py-2 text-xs font-bold text-[#5E5645] hover:text-[#29261E]"
             >
               Сбросить и войти заново
             </button>
@@ -1145,7 +1145,7 @@ function AppRoutes() {
 
 function AppLoadingScreen() {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#0A0A0A] text-[#A3A39D]">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[#FBF8EF] text-[#5E5645]">
       <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.18em]">
         <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#FFD400]" />
         TeenTechEd

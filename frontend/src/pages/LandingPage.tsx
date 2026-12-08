@@ -200,15 +200,15 @@ export function LandingPage() {
             </h2>
           </Reveal>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-9 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f, i) => (
               <Reveal key={f.title} delay={(i % 3) * 100}>
-                <div className="h-full rounded-card border border-[#DED6C5] bg-[#FFFCF4] p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#FFD400]">
-                  <span className="mb-5 grid h-11 w-11 place-items-center rounded-lg bg-[#FFD400]">
-                    <f.icon className="h-5 w-5 text-black" strokeWidth={1.75} />
-                  </span>
-                  <h3 className="mb-2 text-lg font-bold tracking-tight text-[#29261E]">{f.title}</h3>
-                  <p className="text-sm leading-relaxed text-[#5E5645]">{f.desc}</p>
+                <div className="border-t border-[#DED6C5] pt-3">
+                  <p className="font-mono text-xs font-medium tracking-[0.18em] text-[#5E5645]">
+                    {String(i + 1).padStart(2, '0')}
+                  </p>
+                  <h3 className="mt-2 text-lg font-bold tracking-tight text-[#29261E] sm:text-[22px]">{f.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#5E5645]">{f.desc}</p>
                 </div>
               </Reveal>
             ))}
@@ -217,25 +217,28 @@ export function LandingPage() {
       </section>
 
       {/* HOW IT WORKS */}
-      <section id="how" className="scroll-mt-16 border-t border-[#DED6C5] bg-[#F4F1E8] px-6 py-24 md:px-8 md:py-32">
-        <div className="mx-auto max-w-[1200px]">
-          <Reveal className="mb-14 text-center">
-            <p className="mb-3 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">Как это работает</p>
-            <h2 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">Четыре шага до зачисления</h2>
+      <section id="how" className="scroll-mt-16 border-t border-[#DED6C5] px-6 py-24 md:px-8 md:py-32">
+        <div className="mx-auto max-w-[1200px] rounded-[32px] bg-[#F9EDBA] px-6 py-10 sm:px-10 sm:py-12 md:rounded-[40px]">
+          <Reveal className="mb-10">
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-[#5E5645]">Как это работает</p>
+            <h2 className="mt-2 font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">Четыре шага до зачисления</h2>
           </Reveal>
 
-          <div className="grid grid-cols-1 gap-10 md:grid-cols-4 md:gap-6">
+          <div className="grid grid-cols-1 gap-7 md:grid-cols-4 md:gap-8">
             {STEPS.map((step, i) => (
               <Reveal key={step.title} delay={i * 100}>
-                <div className="relative text-center">
-                  <span className="mx-auto mb-4 grid h-10 w-10 place-items-center rounded-full bg-[#FFD400] text-sm font-black text-black">
-                    {i + 1}
+                <div className="border-t border-[#CDBD82] pt-3">
+                  <span
+                    className={
+                      i === 0
+                        ? 'inline-grid h-7 min-w-7 place-items-center rounded-full bg-[#29261E] px-2.5 font-mono text-xs text-[#FFFCF4]'
+                        : 'inline-grid h-7 min-w-7 place-items-center rounded-full bg-[#FFFCF4] px-2.5 font-mono text-xs text-[#29261E]'
+                    }
+                  >
+                    {String(i + 1).padStart(2, '0')}
                   </span>
-                  {i < STEPS.length - 1 && (
-                    <span className="absolute left-[calc(50%+20px)] right-0 top-5 hidden h-px bg-gradient-to-r from-[#FFD400] to-[#DED6C5] md:block" />
-                  )}
-                  <h3 className="mb-2 text-lg font-bold tracking-tight text-[#29261E]">{step.title}</h3>
-                  <p className="text-sm leading-relaxed text-[#5E5645]">{step.desc}</p>
+                  <h3 className="mt-2 text-lg font-bold tracking-tight text-[#29261E]">{step.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#5E5645]">{step.desc}</p>
                 </div>
               </Reveal>
             ))}
@@ -251,26 +254,28 @@ export function LandingPage() {
             <h2 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight text-[#29261E] md:text-4xl">Каждому — своё рабочее место</h2>
           </Reveal>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {[
-              { title: 'Для менторов и консультантов', items: FOR_MENTORS },
-              { title: 'Для управляющих и владельцев', items: FOR_OWNERS },
-            ].map((col, i) => (
-              <Reveal key={col.title} delay={i * 100}>
-                <div className="h-full rounded-card border border-[#DED6C5] bg-[#DCE5C9] p-8 transition-all duration-300 hover:-translate-y-1">
-                  <h3 className="mb-6 text-xl font-bold tracking-tight text-[#29261E]">{col.title}</h3>
-                  <ul className="space-y-4">
-                    {col.items.map((item) => (
-                      <li key={item} className="flex items-start gap-3">
-                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#3D4937]" strokeWidth={1.75} />
-                        <span className="text-sm leading-relaxed text-[#3D4937]">{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </Reveal>
-            ))}
-          </div>
+          <Reveal>
+            <div className="rounded-[32px] bg-[#DCE5C9] p-8 md:rounded-[40px] md:p-10">
+              <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+                {[
+                  { title: 'Для менторов и консультантов', items: FOR_MENTORS },
+                  { title: 'Для управляющих и владельцев', items: FOR_OWNERS },
+                ].map((col) => (
+                  <div key={col.title}>
+                    <h3 className="mb-6 text-xl font-bold tracking-tight text-[#29261E]">{col.title}</h3>
+                    <ul className="space-y-4">
+                      {col.items.map((item) => (
+                        <li key={item} className="flex items-start gap-3">
+                          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#3D4937]" strokeWidth={1.75} />
+                          <span className="text-sm leading-relaxed text-[#3D4937]">{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Reveal>
         </div>
       </section>
 
