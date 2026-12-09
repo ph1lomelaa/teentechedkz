@@ -98,7 +98,7 @@ class ActInput(BaseModel):
             raise ValueError("Подтвердите исполнение всего договора для итогового акта")
 
     def filename(self):
-        labels = {"portfolio": "Портфолио", "ielts": "IELTS", "profile": "Оценка профиля", "stages": "оказанных услуг", "final": "Итоговый", "career": "Профориентация", "applications": "Подачи", "offer": "Получение оффера", "admission": "Поступление"}
+        labels = {"portfolio": "Портфолио", "ielts": "IELTS", "profile": "Оценка профиля", "stages": "оказанных услуг", "final": "Итоговый", "career": "Профориентация", "applications": "Подачи", "offer": "о получении оффера", "admission": "Поступление"}
         name = f"{self.student_name} - Акт {labels[self.template]} - {self.act_date.isoformat()}.pdf"
         return re.sub(r'[\x00-\x1f\x7f/\\:*?"<>|]', "_", name)
 

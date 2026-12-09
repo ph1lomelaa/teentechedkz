@@ -2,7 +2,7 @@ import { AutomaticContracts } from './AutomaticContracts'
 import { ContractDetailsEditor } from './ContractDetailsEditor'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Send, MoreHorizontal, Plus } from 'lucide-react'
+import { FileText, Send, MoreHorizontal, Plus, Award } from 'lucide-react'
 import { ACT_TEMPLATES, actsApi, type ActRecord } from '@/api/acts'
 import { trustmeApi, type TrustMeLink } from '@/api/trustme'
 import { useAuth } from '@/contexts/AuthContext'
@@ -31,7 +31,7 @@ function StudentActsWorkspace({ studentId, financialContractId }: PanelProps) {
   const manage = can('acts', 'manage')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [choosing, setChoosing] = useState(false)
-  const [editor, setEditor] = useState<{ initial: ActRecord | null } | null>(null)
+  const [editor, setEditor] = useState<{ initial: ActRecord | null; preset?: 'offer' } | null>(null)
   const [fresh, setFresh] = useState<string | null>(null)
   const [viewError, setViewError] = useState('')
   const [downloadAs, setDownloadAs] = useState<ActRecord | null>(null)
@@ -108,6 +108,9 @@ function StudentActsWorkspace({ studentId, financialContractId }: PanelProps) {
     </div>
   </article>)
   const others = contracts.filter(c => c.id !== current?.id)
+  // Офферы из карточки студента; акт о получении оффера — готовый акт вида «offer» с указанным оффером.
+  const offers = data.offers || []
+  const offerAct = history.find(a => a.status === 'ready' && a.template === 'offer' && !!a.snapshot.verified_outcomes?.length && !history.some(n => n.supersedes_id === a.id))
   const signer = current ? current.customer_name || current.signers.filter(s => !s.is_company).map(s => s.name).filter(Boolean).join(', ') : ''
   const createReason = !current ? '' : status.error ? 'TrustMe не ответил — статус договора по последней проверке' : currentStatus === 4 ? 'Договор отозван компанией' : status.data?.stale ? 'TrustMe не ответил — статус договора по последней проверке' : ''
   return <div className="min-w-0 space-y-6 text-p-text">
@@ -133,12 +136,17 @@ function StudentActsWorkspace({ studentId, financialContractId }: PanelProps) {
     </section>}
     {!!data.unassigned_contracts?.length && <details className={panel}><summary className="cursor-pointer p-4 text-sm font-medium">Нужно сопоставить с финансовым договором · {data.unassigned_contracts.length}</summary><div className="divide-y divide-p-line border-t border-p-line">{data.unassigned_contracts.map(c => <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="break-words text-sm">{documentTitle(c.name)}</p><button className="mt-1 text-xs text-p-muted underline" onClick={() => pdf.mutate({ id:c.id,view:true })}>Просмотреть PDF</button></div>{can('contracts','manage') && <AppButton colorPrefix="p" variant="subtle" size="sm" disabled={assign.isPending} onClick={() => assign.mutate(c.id)}>Сопоставить с этим договором</AppButton>}</div>)}</div></details>}
     {current && !choosing && <section>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Акты{history.length ? ` · ${history.length}` : ''}</h3>{manage && <div className="text-right"><AppButton colorPrefix="p" className={neutralDisabled} disabled={!canCreate} title={createReason || undefined} onClick={() => setEditor({ initial: null })}><Plus size={16} />Создать акт</AppButton>{createReason && <p className="mt-1 text-xs text-p-muted">{createReason}</p>}</div>}</div>
+      {!!offers.length && <div role="status" aria-label="Оффер получен" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-900">
+        <div className="min-w-0"><p className="flex items-center gap-2 text-sm font-semibold"><Award size={16} />Оффер получен</p><ul className="mt-1 space-y-0.5 text-xs">{offers.map(o => <li key={o.id} className="break-words">{o.university || 'Университет не указан'}{o.program ? ` · ${o.program}` : ''}{o.country ? ` · ${o.country}` : ''}{o.status === 'enrolled' ? ' · зачислен' : ''}</li>)}</ul>
+          <p className="mt-1 text-xs">{offerAct ? `Акт о получении оффера создан ${displayDate(offerAct.snapshot.act_date)}.` : 'Акт о получении оффера ещё не создан.'}</p></div>
+        {manage && !offerAct && <AppButton colorPrefix="p" size="sm" className={`!bg-emerald-600 !text-white hover:!bg-emerald-700 ${neutralDisabled}`} disabled={!canCreate} title={createReason || undefined} onClick={() => setEditor({ initial: null, preset: 'offer' })}>Создать акт об оффере</AppButton>}
+      </div>}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Акты{history.length ? ` · ${history.length}` : ''}</h3>{manage && <div className="text-right"><div className="flex flex-wrap justify-end gap-2"><AppButton colorPrefix="p" variant="subtle" className={`${offers.length ? '!border-emerald-400 !bg-emerald-50 !text-emerald-900' : ''} ${neutralDisabled}`} disabled={!canCreate} title={createReason || undefined} onClick={() => setEditor({ initial: null, preset: 'offer' })}><Award size={16} />Акт о получении оффера</AppButton><AppButton colorPrefix="p" className={neutralDisabled} disabled={!canCreate} title={createReason || undefined} onClick={() => setEditor({ initial: null })}><Plus size={16} />Создать акт</AppButton></div>{createReason && <p className="mt-1 text-xs text-p-muted">{createReason}</p>}</div>}</div>
       <div className="rounded-xl border border-p-line bg-p-panel">{history.length ? renderHistory(history) : <div className="p-5 text-sm text-p-muted">{manage ? 'Актов пока нет. Нажмите «Создать акт» и отметьте выполненные услуги — реквизиты подставятся из договора.' : 'Актов пока нет.'}</div>}</div>
       {!!otherActs.length && <details className={`${panel} mt-3`}><summary className="cursor-pointer p-4 text-sm text-p-muted">Акты других договоров · {otherActs.length}</summary>{renderHistory(otherActs)}</details>}
     </section>}
     {(error || viewError) && <p role="alert" className="rounded-lg border border-red-200 p-3 text-sm text-red-700">{viewError || getErrorMessage(error, 'Не удалось выполнить действие')}</p>}
-    {editor && current && <ActPreparationDialog studentId={studentId} studentName={data.student_name} contract={current} initial={editor.initial} previousActs={data.acts} onClose={() => setEditor(null)} onSaved={id => { if (id) setFresh(id); refresh() }} />}
+    {editor && current && <ActPreparationDialog studentId={studentId} studentName={data.student_name} contract={current} initial={editor.initial} preset={editor.preset} previousActs={data.acts} onClose={() => setEditor(null)} onSaved={id => { if (id) setFresh(id); refresh() }} />}
     {documentPreview && <Dialog open onOpenChange={open => { if (!open) setDocumentPreview(null) }}><DialogContent className="!max-w-5xl"><DialogHeader><DialogTitle>{documentPreview.title}</DialogTitle><DialogDescription>{documentPreview.description}</DialogDescription></DialogHeader><iframe title={documentPreview.title} src={documentPreview.url} className="h-[72dvh] w-full rounded-lg border border-p-line" /></DialogContent></Dialog>}
     {downloadAs && <Dialog open onOpenChange={open => { if (!open && !action.isPending) setDownloadAs(null) }}><DialogContent><DialogHeader><DialogTitle>Скачать под другим именем</DialogTitle><DialogDescription>Название в истории и в отправляемых письмах сохранится.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={async e => {
       e.preventDefault()

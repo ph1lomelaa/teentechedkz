@@ -12,8 +12,11 @@ const input = 'mt-1 block w-full min-w-0 rounded-lg border border-p-line bg-p-pa
 const check = 'mt-1 h-4 w-4 shrink-0'
 const CURRENCIES = ['KZT', 'RUB', 'USD', 'EUR'] as const
 const money = (value: string) => Number(value).toLocaleString('ru-RU').replace(/\s/g, ' ')
-export function ActPreparationDialog({ studentId, studentName, contract, initial, previousActs = [], onClose, onSaved }: {
+const OFFER_STATUSES = ['offer_received', 'enrolled']
+export function ActPreparationDialog({ studentId, studentName, contract, initial, previousActs = [], preset, onClose, onSaved }: {
   studentId: string; studentName: string; contract: ActContract; initial: ActRecord | null; previousActs?: ActRecord[]
+  /** «offer» — акт о получении оффера: услуга про оффер и офферы студента отмечаются сразу. */
+  preset?: 'offer'
   onClose: () => void; onSaved: (actId?: string) => void
 }) {
   const [draftId, setDraftId] = useState(initial?.status === 'draft' ? initial.id : null)
@@ -32,6 +35,7 @@ export function ActPreparationDialog({ studentId, studentName, contract, initial
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState('')
   const [message, setMessage] = useState('')
+  const [offerNote, setOfferNote] = useState('')
   const profile = useQuery({ queryKey:['contract-requisites',studentId,contract.id], queryFn:() => actsApi.inspect(studentId,contract.id), staleTime:0, retry:false })
   useEffect(() => {
     if (!profile.data || applied.current) return
@@ -42,8 +46,26 @@ export function ActPreparationDialog({ studentId, studentName, contract, initial
       if (!initial && !dirty.current.has('period_start') && profile.data.signed_date) next.period_start = profile.data.signed_date
       // Подпись и печать по умолчанию, если сервер подтвердил исполнителя договора.
       if (!initial && profile.data.company_signature_available) next.company_signature = true
+      if (!initial && preset === 'offer') {
+        // Услуга «Коммуникация до оффера» (из договора, иначе стандартная); если она уже
+        // закрыта другим актом — «Сопровождение после оффера». Данные — только из договора.
+        const fp = profile.data.fingerprint
+        const all = profile.data.services || []
+        const pick = (category: string) => {
+          const free = all.filter(s => s.category === category && !usedIn.has(s.id))
+          return free.find(s => s.source_kind !== 'standard') || free[0]
+        }
+        const service = pick('offer') || pick('admission')
+        if (service) {
+          next.lines = [{ contract_service_id:service.id, source_fingerprint:fp, name:service.name, result:service.text, evidence:'', contract_source:service.reference, quantity:'1', unit:'услуга', unit_price:null }]
+          next.template = 'offer'
+          next.application_ids = (profile.data.applications || []).filter(a => OFFER_STATUSES.includes(a.status)).map(a => a.id)
+          setStep('details')
+        } else setOfferNote('Услуги про оффер по этому договору уже оформлены другим актом. Выберите услугу вручную или создайте новую версию прежнего акта.')
+      }
       return next
     })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- applied once, when the contract is read
   }, [profile.data,initial])
   function change<K extends keyof ActInput>(key: K, value: ActInput[K]) {
     dirty.current.add(key); setForm(old => ({ ...old,[key]:value,verified:key === 'verified' ? Boolean(value) : false })); setMessage('')
@@ -95,7 +117,9 @@ export function ActPreparationDialog({ studentId, studentName, contract, initial
   const complete = !missing.length && validPeriod && amountValid && !!form.lines.length && textsFilled && !legacy
   // Акты разрешены и по неподписанным договорам; нельзя только по отозванному.
   const active = (profile.data?.status ?? contract.status) !== 4
-  const readyToGenerate = complete && active && form.verified && (!final || form.full_completion_confirmed) && !profile.isFetching
+  // Акт о получении оффера создаётся только с подтверждённым оффером из карточки студента.
+  const offerMissing = preset === 'offer' && !form.application_ids?.length
+  const readyToGenerate = complete && active && form.verified && (!final || form.full_completion_confirmed) && !offerMissing && !profile.isFetching
   const checklist = [
     ['Услуги из договора', !!form.lines.length && !legacy],
     ['Реквизиты договора', !missing.length],
@@ -103,7 +127,7 @@ export function ActPreparationDialog({ studentId, studentName, contract, initial
     ...(form.include_amount ? [['Стоимость', amountValid] as const] : []),
   ] as const
   const reason = !active ? 'Договор отозван компанией' : profile.isFetching ? 'Читаем договор' : legacy ? 'Повторно выберите пункты из договора для старого черновика'
-    : !textsFilled ? 'Заполните текст выбранной услуги' : !complete ? 'Заполните отмеченные пункты' : !form.verified ? 'Подтвердите выполнение работ галочкой внизу' : ''
+    : !textsFilled ? 'Заполните текст выбранной услуги' : !complete ? 'Заполните отмеченные пункты' : offerMissing ? 'Отметьте полученный оффер' : !form.verified ? 'Подтвердите выполнение работ галочкой внизу' : ''
   useEffect(() => {
     setPreviewUrl(null); setPreviewError('')
     if (step !== 'details' || !complete || !active) return
@@ -127,7 +151,7 @@ export function ActPreparationDialog({ studentId, studentName, contract, initial
   const dateField = (key: 'period_start' | 'period_end' | 'act_date', label: string) => <label key={key} className="min-w-0 text-xs text-p-muted">{label}<input className={`${input} ${errors[key] ? '!border-red-400' : ''}`} type="date" aria-invalid={!!errors[key]} value={form[key] || ''} onChange={e => change(key,e.target.value)} />{errors[key] && <span role="alert" className="mt-1 block text-red-700">{errors[key]}</span>}</label>
   const renderServices = (items: ContractService[]) => items.map(service => { const done = usedIn.get(service.id); return <div key={service.id} className={`border-b border-p-line py-3 ${done ? '-mx-2 rounded-lg border-transparent bg-emerald-500/10 px-2 ring-1 ring-inset ring-emerald-500/30' : ''}`}><label className="flex items-start gap-3 text-sm">{done ? <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-500 text-white"><Check size={13} /></span> : <input type="checkbox" className={check} checked={form.lines.some(l => l.contract_service_id === service.id)} onChange={e => select(service,e.target.checked)} />}<span className="min-w-0"><span className="font-semibold">{service.name}</span><span className="mt-1 block text-xs text-p-muted">{service.reference}</span>{done && <span className="mt-1 block text-xs font-medium text-emerald-500">Уже оформлено: акт от {displayDate(done.snapshot.act_date)}</span>}</span></label>{(() => { const line = form.lines.find(l => l.contract_service_id === service.id); return line && <label className="ml-7 mt-2 block text-xs text-p-muted">Текст в акте<textarea aria-label={`Текст в акте: ${service.name}`} className={input} rows={4} value={line.result} onChange={e => { const result = e.target.value; setForm(old => ({...old,verified:false,lines:old.lines.map(l => l.contract_service_id === service.id ? {...l,result} : l)})) }} /></label> })()}<details className="ml-7 mt-2"><summary className="cursor-pointer text-xs text-p-muted">{service.source_kind === 'standard' ? 'Стандартное описание' : 'Описание из договора'}</summary><p className="mt-2 whitespace-pre-line text-xs leading-relaxed">{service.text}</p>{service.confirmed_price && <p className="mt-2 text-xs">Стоимость по договору: {money(service.confirmed_price.amount)} {service.confirmed_price.currency}</p>}</details></div> })
   return <Dialog open onOpenChange={open => { if (!open && !save.isPending) onClose() }}><DialogContent className={`flex h-[94dvh] max-h-[94dvh] !w-[calc(100vw-1rem)] ${step === 'services' ? '!max-w-[800px]' : '!max-w-[1240px]'} flex-col gap-0 overflow-hidden !p-0 sm:!w-[calc(100vw-3rem)]`}>
-    <div className="shrink-0 border-b border-p-line bg-p-panel px-4 py-4 pr-12 sm:px-6"><DialogHeader><DialogTitle>{step === 'services' ? 'Какие услуги выполнены?' : 'Проверьте и создайте акт'}</DialogTitle><DialogDescription>{studentName} · {documentTitle(contract.name)}</DialogDescription></DialogHeader>
+    <div className="shrink-0 border-b border-p-line bg-p-panel px-4 py-4 pr-12 sm:px-6"><DialogHeader><DialogTitle>{preset === 'offer' && !initial ? (step === 'services' ? 'Акт о получении оффера: выберите услугу' : 'Акт о получении оффера') : step === 'services' ? 'Какие услуги выполнены?' : 'Проверьте и создайте акт'}</DialogTitle><DialogDescription>{studentName} · {documentTitle(contract.name)}</DialogDescription></DialogHeader>
       <p className="mt-3 text-xs text-p-muted">Шаг {step === 'services' ? '1' : '2'} из 2 · {step === 'services' ? 'Отметьте выполненные услуги — они войдут в один акт' : 'Реквизиты подставлены из договора. Проверьте период и стоимость'}</p>
     </div>
     {step === 'services' ? <>
@@ -135,6 +159,7 @@ export function ActPreparationDialog({ studentId, studentName, contract, initial
         {profile.isPending && <p role="status" className="mb-4 text-sm text-p-muted">Читаем договор и приложение…</p>}
         {profile.error && <p role="alert" className="mb-4 text-sm text-red-700">{getErrorMessage(profile.error, 'Не удалось загрузить данные договора')}. <button className="underline" onClick={() => profile.refetch()}>Повторить чтение договора</button></p>}
         {profile.data?.warning && <p role="alert" className="mb-4 text-sm text-amber-800">{profile.data.warning} <button className="underline" disabled={profile.isFetching} onClick={() => profile.refetch()}>Повторить чтение договора</button></p>}
+      {offerNote && <p role="alert" className="mb-3 text-sm text-amber-800">{offerNote}</p>}
       {legacy && <p role="alert" className="mb-3 text-sm text-amber-800">В старом черновике есть описания без подтверждённого источника. Повторно выберите услуги ниже; текст старого PDF сохранён.</p>}
       <section aria-label="Из договора" className="mb-6"><h3 className="text-sm font-semibold">Из договора</h3>
         {services.some(service => service.source_kind !== 'standard') ? renderServices(services.filter(service => service.source_kind !== 'standard'))
@@ -159,7 +184,8 @@ export function ActPreparationDialog({ studentId, studentName, contract, initial
           : <p className="ml-6 text-xs text-p-muted">В акте будет: «Стоимость и порядок расчётов определяются условиями Договора».</p>}
       </section>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className={check} checked={finalAct} onChange={e => toggleFinal(e.target.checked)} /><span>Итоговый акт: договор исполнен полностью<span className="mt-1 block text-xs text-p-muted">В акт добавится фраза о полном исполнении обязательств по договору.</span></span></label>
-      {milestone && !!applications.length && <section className="space-y-2"><h3 className="text-sm font-semibold">Результат <span className="font-normal text-p-muted">· необязательно</span></h3><p className="text-xs text-p-muted">Отмеченные заявки будут перечислены в акте.</p>{applications.map(a => <label key={a.id} className="flex items-start gap-2 text-sm"><input className={check} type="checkbox" checked={form.application_ids?.includes(a.id) || false} onChange={e => change('application_ids',e.target.checked ? [...(form.application_ids || []),a.id] : form.application_ids?.filter(id => id !== a.id))} />{a.university || 'Университет не указан'}{a.program ? ` · ${a.program}` : ''} · {a.status === 'enrolled' ? 'Зачисление' : a.status === 'offer_received' ? 'Оффер' : 'Подано'}</label>)}</section>}
+      {milestone && !!applications.length && <section className="space-y-2"><h3 className="text-sm font-semibold">{form.template === 'offer' ? 'Полученный оффер' : 'Результат'}{preset === 'offer' ? ' *' : <span className="font-normal text-p-muted"> · необязательно</span>}</h3><p className="text-xs text-p-muted">{form.template === 'offer' ? 'Акт подтверждает получение оффера: отмеченные университет и программа войдут в пункт 1 акта.' : 'Отмеченные заявки будут перечислены в акте.'}</p>{applications.map(a => <label key={a.id} className={`flex items-start gap-2 text-sm ${OFFER_STATUSES.includes(a.status) ? 'rounded-md bg-emerald-50 px-2 py-1.5 text-emerald-900 ring-1 ring-inset ring-emerald-200' : ''}`}><input className={check} type="checkbox" checked={form.application_ids?.includes(a.id) || false} onChange={e => change('application_ids',e.target.checked ? [...(form.application_ids || []),a.id] : form.application_ids?.filter(id => id !== a.id))} />{a.university || 'Университет не указан'}{a.program ? ` · ${a.program}` : ''} · {a.country ? ` · ${a.country}` : ''} · {a.status === 'enrolled' ? 'Зачисление' : a.status === 'offer_received' ? 'Оффер' : 'Подано'}</label>)}</section>}
+      {form.template === 'offer' && !applications.length && <p role={preset === 'offer' ? 'alert' : undefined} className={`text-xs ${preset === 'offer' ? 'text-amber-800' : 'text-p-muted'}`}>{preset === 'offer' ? 'В карточке студента нет заявки со статусом «Оффер получен» — подтверждать нечего. Сначала отметьте оффер в заявках студента, затем создайте акт.' : 'В карточке студента нет заявки со статусом «Оффер получен» по этому договору — акт будет обычным актом по услуге. Чтобы оформить акт о получении оффера, отметьте оффер в заявках студента.'}</p>}
       <details open={!!missing.length} className="border-y border-p-line"><summary className="cursor-pointer py-3 text-sm font-medium">{missing.length ? `Реквизиты из договора · дополните ${missing.length}` : 'Реквизиты из договора ✓'}</summary><div className="grid gap-3 pb-4 sm:grid-cols-2">{REQUISITES.map(([key,label,required]) => <label key={key} className="min-w-0 text-xs text-p-muted">{label}{required ? ' *' : ''}<input className={input} type={key === 'contract_date' ? 'date' : 'text'} value={String(form[key] || '')} onChange={e => change(key,e.target.value)} />{profile.data?.sources[key]?.kind === 'default' ? <span className="mt-1 block text-amber-700 dark:text-amber-400">Подставлено автоматически — в договоре этого нет</span> : <span className="mt-1 block">{profile.data?.sources[key]?.page ? `Из договора · стр. ${profile.data.sources[key].page}` : 'Проверьте по оригиналу договора'}</span>}</label>)}</div></details>
       <label className="flex items-start gap-2 text-sm"><input className={check} type="checkbox" checked={form.company_signature || false} disabled={!profile.data?.company_signature_available} onChange={e => change('company_signature',e.target.checked)} /><span>Подпись и печать исполнителя{!profile.data?.company_signature_available && <span className="mt-1 block text-xs text-p-muted">Не подтверждено соответствие исполнителю этого договора</span>}{!!profile.data?.company_signature_available && !!profile.data.company_defaults?.length && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">Примечание: в договоре не найдено и подставлено автоматически — {profile.data.company_defaults.join('; ')}</span>}</span></label>
       <label className="flex items-start gap-2 rounded-lg bg-p-bg p-3 text-sm"><input type="checkbox" className={check} checked={form.verified} onChange={e => change('verified',e.target.checked)} />Проверено: работы выполнены, период и реквизиты верны.</label>

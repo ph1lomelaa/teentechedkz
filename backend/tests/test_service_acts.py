@@ -72,6 +72,20 @@ class ActSchemaAndPdfTests(unittest.TestCase):
         data = ActInput(**{**payload(), "template": "stages"})
         self.assertIn("Акт оказанных услуг", data.filename())
 
+    def test_offer_act_has_own_title_and_offer_section(self):
+        raw = {**payload(), "template": "offer", "include_amount": False}
+        raw["lines"][0].update(name="Коммуникация до оффера", unit_price=None, unit="услуга", quantity="1")
+        data = ActInput(**{**raw, "verified_outcomes": ["Test University, программа «Computer Science», Тестландия"]})
+        text = " ".join("\n".join(p.extract_text() for p in PdfReader(BytesIO(render_act(data))).pages).split())
+        for required in ("Акт о получении оффера к Договору", "1. Стороны подтверждают, что Абитуриент", "предложение о зачислении (оффер)", "2. Оффер получен в результате",
+                         "Test University", "Computer Science", "подтверждает факт получения Абитуриентом оффера, указанного в пункте 1", "5. Настоящий Акт"):
+            self.assertIn(required, text)
+        self.assertIn("о получении оффера", data.filename())
+        # Без отмеченного оффера — обычный акт по услуге, нумерация прежняя.
+        plain = " ".join("\n".join(p.extract_text() for p in PdfReader(BytesIO(render_act(ActInput(**raw)))).pages).split())
+        self.assertIn("Акт оказанных услуг к Договору", plain)
+        self.assertIn("4. Настоящий Акт", plain)
+
     def test_final_requires_separate_confirmation(self):
         data = ActInput(**{**payload(), "template": "final"})
         with self.assertRaises(ValueError):

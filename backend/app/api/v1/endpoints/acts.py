@@ -254,6 +254,19 @@ async def responsibles(db: Db, current_user: CurrentUser):
     return [{"id": str(uid), "name": name} for uid, name in rows]
 
 
+def _offer_dict(a):
+    return {"id": str(a.id), "university": a.university, "program": a.program, "country": a.country,
+            "status": a.submission_status.value, "contract_id": str(a.contract_id) if a.contract_id else None}
+
+
+def _contract_applications(stmt, link):
+    # Заявка без финансового договора тоже относится к этому договору: так офферы,
+    # внесённые в карточку без привязки, можно указать в акте.
+    if link.financial_contract_id:
+        stmt = stmt.where(or_(Application.contract_id == link.financial_contract_id, Application.contract_id.is_(None)))
+    return stmt
+
+
 @router.get("/students/{student_id}")
 async def student_acts(student_id: uuid.UUID, db: Db, current_user: CurrentUser,
                        period_start: date | None = None, period_end: date | None = None):
@@ -274,7 +287,11 @@ async def student_acts(student_id: uuid.UUID, db: Db, current_user: CurrentUser,
             Meeting.starts_at <= datetime.combine(period_end, time.max, tz)))).scalar_one()
     guardians = (await db.execute(select(Guardian).where(Guardian.student_id == student_id))).scalars().all()
     portal_user = await db.get(User, student.user_id) if student.user_id else None
+    # Офферы из карточки студента: по ним в панели подсвечивается «Акт о получении оффера».
+    offers = (await db.execute(select(Application).where(Application.student_id == student_id,
+        Application.submission_status.in_([SubmissionStatus.offer_received, SubmissionStatus.enrolled])))).scalars().all()
     return {"student_name": student.full_name, "completed_meetings": count,
+        "offers": [_offer_dict(a) for a in offers],
         "mail_configured": mailer.is_configured(),
         "recipient_suggestions": list(dict.fromkeys([g.email for g in guardians if g.email] + ([portal_user.email] if portal_user else []))),
         "contracts": [_link_dict(c) for c in links],
@@ -423,7 +440,7 @@ async def inspect_contract(student_id: uuid.UUID, link_id: uuid.UUID, db: Db, cu
             "contract_amount": str(amount.amount) if amount else None, "contract_currency": amount.currency if amount else None,
             "suggested_contract_number": profile["fields"].get("contract_number"),
             "signers": link.signers, "requires_verification": True,
-            "applications": [{"id":str(a.id),"university":a.university,"program":a.program,"status":a.submission_status.value} for a in (await db.execute(select(Application).where(Application.student_id == student_id, Application.contract_id == link.financial_contract_id if link.financial_contract_id else True))).scalars().all()]}
+            "applications": [{"id":str(a.id),"university":a.university,"program":a.program,"country":a.country,"status":a.submission_status.value} for a in (await db.execute(_contract_applications(select(Application).where(Application.student_id == student_id), link))).scalars().all()]}
 
 
 class ContractRequisitesPatch(BaseModel):
@@ -741,14 +758,17 @@ async def _check_work_evidence(db, sid, data, link):
         return
     allowed = [SubmissionStatus.submitted,SubmissionStatus.offer_received,SubmissionStatus.enrolled] if data.template == 'applications' else [SubmissionStatus.offer_received,SubmissionStatus.enrolled] if data.template == 'offer' else [SubmissionStatus.enrolled]
     stmt = select(Application).where(Application.student_id == sid, Application.id.in_(data.application_ids), Application.submission_status.in_(allowed))
-    if link.financial_contract_id:
-        stmt = stmt.where(Application.contract_id == link.financial_contract_id)
-    applications = (await db.execute(stmt)).scalars().all()
+    applications = (await db.execute(_contract_applications(stmt, link))).scalars().all()
     if not applications or len(applications) != len(set(data.application_ids)):
         raise HTTPException(422, 'Выберите подтверждённый оффер или зачисление из заявок этого студента и договора')
     for application in applications:
         if not application.university:
             raise HTTPException(422, 'Укажите университет в подтверждающей заявке')
+        if data.template == 'offer':
+            # В акте об оффере результат — отдельный раздел: учебное заведение, программа, страна.
+            place = ', '.join(x for x in (application.university, application.program and f'программа «{application.program}»', application.country) if x)
+            data.verified_outcomes.append(place + (' (зачисление подтверждено)' if application.submission_status == SubmissionStatus.enrolled else ''))
+            continue
         label = 'Заявка подана' if data.template == 'applications' else 'Оффер получен' if application.submission_status == SubmissionStatus.offer_received else 'Зачисление подтверждено'
         data.verified_outcomes.append(f"{label}: {application.university or 'университет не указан'}" + (f", {application.program}" if application.program else ''))
 

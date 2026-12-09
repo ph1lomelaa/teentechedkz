@@ -35,11 +35,14 @@ export interface ActContext {
   recipient_suggestions: string[]
   contracts: ActContract[]
   acts: ActRecord[]
+  /** Офферы из карточки студента (заявки «оффер получен» / «зачислен»). */
+  offers?: ActOffer[]
 }
+export interface ActOffer { id: string; university: string | null; program: string | null; country?: string | null; status: string; contract_id?: string | null }
 export interface ContractService { source_kind?: 'standard'; id: string; name: string; category: string; text: string; page: number; reference: string; excerpt: string; confirmed_price?: { amount: string; currency: ActInput['currency'] } }
 export interface ContractInspection {
   warning?: string | null
-  applications?: { id: string; university: string | null; program: string | null; status: string }[]
+  applications?: { id: string; university: string | null; program: string | null; country?: string | null; status: string }[]
   fingerprint?: string; services?: ContractService[]; company_signature_available?: boolean; company_defaults?: string[]
   contract_amount?: string | null; contract_currency?: string | null
   signed_date?: string | null; signed_date_source?: string | null

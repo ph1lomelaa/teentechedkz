@@ -62,9 +62,13 @@ def render_act(data: ActInput, *, draft: bool = False) -> bytes:
             pdfmetrics.registerFont(TTFont('ActSans', str(fonts / 'NotoSans-Regular.ttf')))
             pdfmetrics.registerFont(TTFont('ActSansBold', str(fonts / 'NotoSans-Bold.ttf')))
             pdfmetrics.registerFontFamily('ActSans', normal='ActSans', bold='ActSansBold')
+    # Акт о получении оффера: тот же акт по договору, плюс раздел о полученном оффере
+    # (учебное заведение и программа — из подтверждённых заявок студента).
+    offer = data.template == 'offer' and bool(data.verified_outcomes)
+    kind = 'Акт о получении оффера' if offer else 'Акт оказанных услуг'
     out = BytesIO()
     doc = SimpleDocTemplate(out, pagesize=A4, rightMargin=20*mm, leftMargin=20*mm,
-        topMargin=18*mm, bottomMargin=18*mm, title=f'{data.student_name} - Акт оказанных услуг', author=data.executor_name)
+        topMargin=18*mm, bottomMargin=18*mm, title=f'{data.student_name} - {kind}', author=data.executor_name)
     body = ParagraphStyle('ActBody', fontName='ActSans', fontSize=10, leading=14.4, spaceAfter=8, alignment=TA_JUSTIFY)
     small = ParagraphStyle('ActSmall', parent=body, fontSize=9, leading=12.5, alignment=0)
     title = ParagraphStyle('ActTitle', parent=body, fontName='ActSansBold', fontSize=12, leading=17, alignment=TA_CENTER, spaceAfter=12)
@@ -73,28 +77,40 @@ def render_act(data: ActInput, *, draft: bool = False) -> bytes:
         return Paragraph(escape(str(value)).replace('\n','<br/>'), style)
     story = []
     if draft: story.append(p('ПРЕДПРОСМОТР - НЕ СОХРАНЁННЫЙ АКТ', small))
-    story.append(p(f'Акт оказанных услуг к Договору об оказании услуг №{data.contract_number}', title))
+    story.append(p(f'{kind} к Договору об оказании услуг №{data.contract_number}', title))
     meta = Table([[p(f'г. {data.city}',small), p(_date(data.act_date),ParagraphStyle('ActDate',parent=small,alignment=TA_RIGHT))]],colWidths=[73*mm,97*mm])
     meta.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),0)]))
     story += [meta, Spacer(1,4*mm)]
     customer = data.customer_name + (f', ИИН / идентификатор {data.customer_id}' if data.customer_id else '')
     student = data.student_name + (f', ИИН / идентификатор {data.student_id_number}' if data.student_id_number else '')
     beneficiary = 'одновременно являющийся(аяся) получателем услуг' if data.customer_name == data.student_name else f'выступающий(ая) в интересах абитуриента {student}'
-    story.append(p(f'{data.executor_name}, именуемое в дальнейшем «Исполнитель», в лице {data.executor_representative}, действующего на основании {data.executor_basis}, с одной стороны, и {customer}, {beneficiary}, именуемый(ая) в дальнейшем «Заказчик», с другой стороны, далее совместно именуемые «Стороны», составили настоящий Акт оказанных услуг к Договору №{data.contract_number} от {_date(data.contract_date)} (далее - «Договор») о нижеследующем:'))
+    story.append(p(f'{data.executor_name}, именуемое в дальнейшем «Исполнитель», в лице {data.executor_representative}, действующего на основании {data.executor_basis}, с одной стороны, и {customer}, {beneficiary}, именуемый(ая) в дальнейшем «Заказчик», с другой стороны, далее совместно именуемые «Стороны», составили настоящий {kind} к Договору №{data.contract_number} от {_date(data.contract_date)} (далее - «Договор») о нижеследующем:'))
     if data.customer_name == data.student_name:
         story.append(p(f'Абитуриент: {student}.',small))
+    number = iter(range(1, 10))
+    if offer:
+        # Главное в акте — подтверждённый факт получения оффера; услуги — его основание.
+        many = len(data.verified_outcomes) > 1
+        story.append(p(f'{next(number)}. Стороны подтверждают, что Абитуриент {data.student_name} получил(а) официальное '
+            f'предложение о зачислении (оффер) {"от следующих учебных заведений" if many else "от учебного заведения"}:'))
+        for outcome in data.verified_outcomes:
+            story.append(p('- ' + outcome, ParagraphStyle('OfferItem', parent=bullet, fontName='ActSansBold')))
+        story.append(Spacer(1,2*mm))
     if draft and not data.verified:
-        story.append(p('1. Перечень выбранных услуг для проверки. Фактический период и выполнение работ подлежат подтверждению перед созданием акта.'))
+        story.append(p(f'{next(number)}. Перечень выбранных услуг для проверки. Фактический период и выполнение работ подлежат подтверждению перед созданием акта.'))
+    elif offer:
+        story.append(p(f'{next(number)}. Оффер получен в результате оказания Исполнителем предусмотренных Договором услуг в период с {_date(data.period_start)} по {_date(data.period_end)}:'))
     else:
-        story.append(p(f'1. В период с {_date(data.period_start)} по {_date(data.period_end)} Исполнитель оказал Заказчику предусмотренные Договором услуги в указанном ниже объёме:'))
+        story.append(p(f'{next(number)}. В период с {_date(data.period_start)} по {_date(data.period_end)} Исполнитель оказал Заказчику предусмотренные Договором услуги в указанном ниже объёме:'))
     for line in data.lines:
         story.append(p(line.name, ParagraphStyle('ServiceTitle',parent=body,fontName='ActSansBold',spaceAfter=4)))
         for result in line.result.splitlines():
             if result.strip(): story.append(p('- '+result.strip().lstrip('- '),bullet))
         if line.quantity != 1 or line.unit not in ('этап','услуга'):
             story.append(p(f'Объём: {line.quantity.normalize():f} {line.unit}.',small))
-    for outcome in data.verified_outcomes:
-        story.append(p(outcome, small))
+    if not offer:
+        for outcome in data.verified_outcomes:
+            story.append(p(outcome, small))
     if data.previous_act_references:
         story.append(p('Ранее оформленные услуги: '+ '; '.join(data.previous_act_references)+'. Повторно в стоимость настоящего акта не включены.',small))
     if data.calls_count is not None:
@@ -103,11 +119,15 @@ def render_act(data: ActInput, *, draft: bool = False) -> bytes:
     if data.include_amount:
         currency = {'KZT':'тенге','RUB':_form(int(data.total),('рубль','рубля','рублей')),'USD':'долларов США','EUR':'евро'}[data.currency]
         numeric = (f'{data.total:,.0f}' if data.total == int(data.total) else f'{data.total:,.2f}').replace(',',' ')
-        story.append(p(f'2. Общая стоимость оказанных услуг составила {numeric} ({amount_words(data.total)}) {currency} в соответствии с условиями Договора.'))
+        story.append(p(f'{next(number)}. Общая стоимость оказанных услуг составила {numeric} ({amount_words(data.total)}) {currency} в соответствии с условиями Договора.'))
     else:
-        story.append(p('2. Стоимость перечисленных услуг и порядок расчётов определяются условиями Договора. Настоящий Акт не изменяет согласованную стоимость услуг.'))
-    story.append(p('3. Подписанием настоящего Акта Заказчик подтверждает, что перечисленные услуги оказаны в указанном объёме, качественно и в срок. Претензий по объёму, качеству и срокам оказания перечисленных услуг к Исполнителю не имеет.'))
-    story.append(p('4. Настоящий Акт составлен в двух экземплярах, имеющих одинаковую юридическую силу, по одному для каждой из Сторон. Акт является неотъемлемой частью Договора и подтверждает факт исполнения обязательств Исполнителем в части перечисленных услуг.'))
+        story.append(p(f'{next(number)}. Стоимость перечисленных услуг и порядок расчётов определяются условиями Договора. Настоящий Акт не изменяет согласованную стоимость услуг.'))
+    if offer:
+        story.append(p(f'{next(number)}. Подписанием настоящего Акта Заказчик подтверждает факт получения Абитуриентом оффера, указанного в пункте 1, '
+            'а также то, что перечисленные услуги оказаны в указанном объёме, качественно и в срок. Претензий по объёму, качеству и срокам оказания перечисленных услуг к Исполнителю не имеет.'))
+    else:
+        story.append(p(f'{next(number)}. Подписанием настоящего Акта Заказчик подтверждает, что перечисленные услуги оказаны в указанном объёме, качественно и в срок. Претензий по объёму, качеству и срокам оказания перечисленных услуг к Исполнителю не имеет.'))
+    story.append(p(f'{next(number)}. Настоящий Акт составлен в двух экземплярах, имеющих одинаковую юридическую силу, по одному для каждой из Сторон. Акт является неотъемлемой частью Договора и подтверждает факт исполнения обязательств Исполнителем в части перечисленных услуг.'))
     if data.template in ('final', 'admission'):
         story.append(p('Стороны отдельно подтверждают полное исполнение обязательств Исполнителя по Договору.'))
     signature_assets = Path(__file__).resolve().parents[1] / 'assets' / 'acts'
@@ -123,7 +143,7 @@ def render_act(data: ActInput, *, draft: bool = False) -> bytes:
     story.append(KeepTogether([Spacer(1,4*mm),signatures]))
     def footer(canvas, document):
         canvas.saveState();canvas.setFont('ActSans',8);canvas.setFillColor(colors.HexColor('#777777'))
-        canvas.drawString(20*mm,9*mm,'Предпросмотр' if draft else 'Акт оказанных услуг')
+        canvas.drawString(20*mm,9*mm,'Предпросмотр' if draft else kind)
         canvas.drawRightString(190*mm,9*mm,f'Страница {document.page}');canvas.restoreState()
     doc.build(story,onFirstPage=footer,onLaterPages=footer)
     return out.getvalue()
