@@ -217,7 +217,7 @@ async def manual_roundtrip(url):
                 parent_link = await db.get(trustme.TrustMeContractLink,uuid.UUID(lid))
                 evidence = ActInput(**{**act_data,'template':'offer','application_ids':[str(own_application.id)],'verified_outcomes':['Несуществующий грант']})
                 await acts._check_work_evidence(db,sid,evidence,parent_link)
-                assert evidence.verified_outcomes == ['Оффер получен: Тестовый университет, Тестовая программа']
+                assert evidence.verified_outcomes == ['Тестовый университет, программа «Тестовая программа», Тестовая страна']
                 evidence.application_ids = [other_application.id]
                 try:
                     await acts._check_work_evidence(db,sid,evidence,parent_link)
