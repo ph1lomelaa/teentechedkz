@@ -208,6 +208,10 @@ async def manual_roundtrip(url):
             assert subset.status_code == 200 and subset.json()['id'] == quote['id']
             unproven_offer = await client.post(f'/acts/students/{sid}/preview', json={**act_data,'template':'offer'})
             assert unproven_offer.status_code == 409  # оффер необязателен; работа уже в готовом акте
+            # Итоговый акт разрешён без оффера, даже если услуга уже в промежуточном акте.
+            final_preview = await client.post(f'/acts/students/{sid}/preview', json={**act_data,'template':'offer_final'})
+            assert final_preview.status_code == 200, final_preview.text
+            assert final_preview.content.startswith(b'%PDF-')
             from app.models.application import Application, SubmissionStatus
             from app.schemas.service_act import ActInput
             async with sessions() as db:
@@ -217,7 +221,7 @@ async def manual_roundtrip(url):
                 parent_link = await db.get(trustme.TrustMeContractLink,uuid.UUID(lid))
                 evidence = ActInput(**{**act_data,'template':'offer','application_ids':[str(own_application.id)],'verified_outcomes':['Несуществующий грант']})
                 await acts._check_work_evidence(db,sid,evidence,parent_link)
-                assert evidence.verified_outcomes == ['Тестовый университет, программа «Тестовая программа», Тестовая страна']
+                assert evidence.verified_outcomes == ['Оффер получен: Тестовый университет, Тестовая программа']
                 evidence.application_ids = [other_application.id]
                 try:
                     await acts._check_work_evidence(db,sid,evidence,parent_link)
