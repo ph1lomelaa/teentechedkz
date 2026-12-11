@@ -161,22 +161,23 @@ def _render_offer_act(data: ActInput, *, draft: bool) -> bytes:
     doc = SimpleDocTemplate(out, pagesize=A4, rightMargin=20*mm, leftMargin=20*mm,
         topMargin=18*mm, bottomMargin=18*mm, title=f'{data.student_name} - {kind}', author=data.executor_name)
     body = ParagraphStyle('OfferBody', fontName='ActSans', fontSize=10, leading=14.4, spaceAfter=8, alignment=TA_JUSTIFY)
-    small = ParagraphStyle('OfferSmall', parent=body, fontSize=9, leading=12.5, alignment=0, spaceAfter=0)
-    title = ParagraphStyle('OfferTitle', parent=body, fontSize=15, leading=19, alignment=TA_CENTER, spaceAfter=4)
-    subtitle = ParagraphStyle('OfferSubtitle', parent=body, fontName='ActSansBold', alignment=TA_CENTER, spaceAfter=10)
-    bullet = ParagraphStyle('OfferBullet', parent=body, leftIndent=16, bulletIndent=6, spaceAfter=3, alignment=0)
+    small = ParagraphStyle('OfferSmall', parent=body, fontSize=9, leading=12.5, alignment=0)
+    title = ParagraphStyle('OfferTitle', parent=body, fontName='ActSansBold', fontSize=12, leading=17, alignment=TA_CENTER, spaceAfter=12)
+    bullet = ParagraphStyle('OfferBullet', parent=body, leftIndent=10, firstLineIndent=-8, spaceAfter=3)
     def p(value, style=body):
         return Paragraph(escape(str(value)).replace('\n','<br/>'), style)
     def lead(head, text):
-        # Жирный номер (и заголовок пункта), затем обычный текст — как в шаблоне.
+        # Сохраняем структуру пунктов образца в оформлении наших актов.
         return Paragraph(f'<b>{escape(head)}</b> {escape(text)}', body)
     def items(values):
-        return [Paragraph(escape(v), bullet, bulletText='•') for v in values]
+        return [p('- ' + v, bullet) for v in values]
     contract = f'Договору № {data.contract_number} от {data.contract_date.strftime("%d.%m.%Y")}'
     story = []
     if draft: story.append(p('ПРЕДПРОСМОТР - НЕ СОХРАНЁННЫЙ АКТ', small))
-    story += [p(OFFER_ACT_TITLE, title), p(f'к {contract}', subtitle),
-              p(f'г. {data.city}, {data.act_date.strftime("%d.%m.%Y")}', ParagraphStyle('OfferPlace', parent=body, alignment=TA_RIGHT))]
+    story.append(p(f'{OFFER_ACT_TITLE} к {contract}', title))
+    meta = Table([[p(f'г. {data.city}', small), p(_date(data.act_date), ParagraphStyle('OfferDate', parent=small, alignment=TA_RIGHT))]], colWidths=[73*mm, 97*mm])
+    meta.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),0)]))
+    story += [meta, Spacer(1,4*mm)]
     customer = data.customer_name
     interest = 'в своих интересах' if data.customer_name == data.student_name else f'в интересах абитуриента {data.student_name}'
     acting = 'действующей' if re.search(r'Ботагөз', data.executor_representative) else 'действующего(ей)'
@@ -203,8 +204,7 @@ def _render_offer_act(data: ActInput, *, draft: bool) -> bytes:
         'Акт считается подписанным, а услуги — оказанными надлежащим образом.'))
     story.append(lead('6.', 'Настоящий Акт составлен в двух экземплярах, имеющих одинаковую юридическую силу, по одному для каждой '
         'из Сторон, может быть подписан электронно и является неотъемлемой частью Договора.'))
-    signature_small = ParagraphStyle('OfferSignatureSmall', parent=small, spaceAfter=8)
-    story.append(_signature_block(data, body, signature_small, include_email=False))
+    story.append(_signature_block(data, body, small, include_email=False))
     def footer(canvas, document):
         canvas.saveState();canvas.setFont('ActSans',8);canvas.setFillColor(colors.HexColor('#777777'))
         canvas.drawString(20*mm,9*mm,'Предпросмотр' if draft else kind)
