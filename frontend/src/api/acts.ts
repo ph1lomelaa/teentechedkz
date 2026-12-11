@@ -2,7 +2,7 @@ import api from './client'
 
 export const ACT_TEMPLATES = {
   portfolio: 'Портфолио', ielts: 'IELTS', profile: 'Оценка профиля',
-  stages: 'Акт оказанных услуг', final: 'Итоговый акт', career: 'Профориентация', applications: 'Подачи в университеты', offer: 'Получение оффера', admission: 'Поступление — итоговый акт',
+  stages: 'Акт оказанных услуг', final: 'Итоговый акт', career: 'Профориентация', applications: 'Подачи в университеты', offer: 'Получение оффера', offer_final: 'Итоговый акт по факту получения оффера', admission: 'Поступление — итоговый акт',
 } as const
 export type ActTemplate = keyof typeof ACT_TEMPLATES
 export interface ActLine {

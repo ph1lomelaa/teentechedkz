@@ -43,7 +43,7 @@ describe('Act preparation and access', () => {
     expect(screen.queryByRole('button', { name: /Создать акт:/ })).not.toBeInTheDocument()
   })
 
-  it('highlights a received offer and prepares the offer act from the contract', async () => {
+  it('highlights a received offer and prepares the final offer act from the template', async () => {
     vi.mocked(actsApi.context).mockResolvedValue({ ...structuredClone(context), acts: [], offers: [{ id: 'app-1', university: 'Test University', program: 'Computer Science', country: 'Тестландия', status: 'offer_received' }] })
     vi.mocked(actsApi.inspect).mockResolvedValue({ status: 3, fingerprint:'fingerprint', services:[sourceService, { id:'offer-1', name:'Коммуникация до оффера', category:'offer', text:'Коммуникация с приёмными комиссиями', page:3, reference:'Договор, стр. 3', excerpt:'Коммуникация' }],
       applications: [{ id: 'app-1', university: 'Test University', program: 'Computer Science', country: 'Тестландия', status: 'offer_received' }],
@@ -51,14 +51,24 @@ describe('Act preparation and access', () => {
     mount()
     const banner = await screen.findByRole('status', { name: 'Оффер получен' })
     expect(banner).toHaveTextContent('Test University · Computer Science · Тестландия')
-    expect(banner).toHaveTextContent('Акт о получении оффера ещё не создан.')
-    fireEvent.click(screen.getByRole('button', { name: 'Создать акт об оффере' }))
-    expect(await screen.findByRole('heading', { name: 'Полученный оффер *' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Акт о получении оффера' })).toBeInTheDocument()
+    expect(banner).toHaveTextContent('Итоговый акт по факту получения оффера ещё не создан.')
+    fireEvent.click(screen.getByRole('button', { name: 'Создать итоговый акт' }))
+    expect(await screen.findByRole('heading', { name: 'Итоговый акт по факту получения оффера' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Итоговый акт по шаблону' })).toBeInTheDocument()
     expect(screen.getByText('Коммуникация до оффера')).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /Test University/ })).toBeChecked()
-    fireEvent.click(screen.getByRole('checkbox', { name: /Test University/ }))
-    expect(screen.getByRole('button', { name: 'Создать акт' })).toBeDisabled()
+    expect(screen.queryByText('Указать стоимость в акте')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Test University/ })).not.toBeInTheDocument()
+  })
+
+  it('creates the final offer act even when no offer is marked in the card', async () => {
+    vi.mocked(actsApi.context).mockResolvedValue({ ...structuredClone(context), acts: [], offers: [] })
+    vi.mocked(actsApi.inspect).mockResolvedValue({ status: 3, fingerprint:'fingerprint', services:[sourceService, { id:'offer-1', name:'Коммуникация до оффера', category:'offer', text:'Коммуникация с приёмными комиссиями', page:3, reference:'Договор, стр. 3', excerpt:'Коммуникация', source_kind:'standard' }],
+      applications: [], fields: {}, sources: {}, conflicts: {}, missing: [], service_hints: {}, pages: [], suggested_contract_number: null, signers: [] })
+    mount()
+    expect(screen.queryByRole('status', { name: 'Оффер получен' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /Итоговый акт после оффера/ }))
+    expect(await screen.findByRole('heading', { name: 'Итоговый акт по факту получения оффера' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('offers mentors viewing without creation or corporate search', async () => {

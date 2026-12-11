@@ -752,6 +752,11 @@ async def add_service_quote(student_id: uuid.UUID, link_id: uuid.UUID, body: Con
 
 async def _check_work_evidence(db, sid, data, link):
     data.verified_outcomes = []
+    if data.template == 'offer_final':
+        # Итоговый акт по факту оффера печатается строго по шаблону: оффер в карточке
+        # студента отмечать не обязательно, заявки в акт не выводятся.
+        data.application_ids = []
+        return
     # Результат (подача/оффер/зачисление) необязателен: услуги до оффера — это
     # процесс, а не итог. Если сотрудник отметил заявки, они должны подтвердиться.
     if data.template not in ('applications','offer','admission','final') or not data.application_ids:
@@ -764,11 +769,6 @@ async def _check_work_evidence(db, sid, data, link):
     for application in applications:
         if not application.university:
             raise HTTPException(422, 'Укажите университет в подтверждающей заявке')
-        if data.template == 'offer':
-            # В акте об оффере результат — отдельный раздел: учебное заведение, программа, страна.
-            place = ', '.join(x for x in (application.university, application.program and f'программа «{application.program}»', application.country) if x)
-            data.verified_outcomes.append(place + (' (зачисление подтверждено)' if application.submission_status == SubmissionStatus.enrolled else ''))
-            continue
         label = 'Заявка подана' if data.template == 'applications' else 'Оффер получен' if application.submission_status == SubmissionStatus.offer_received else 'Зачисление подтверждено'
         data.verified_outcomes.append(f"{label}: {application.university or 'университет не указан'}" + (f", {application.program}" if application.program else ''))
 
@@ -781,6 +781,6 @@ async def _check_duplicate_work(db, sid, data):
         if previous.id in replaced or previous.id == data.supersedes_id:
             continue
         old = {line.get('contract_service_id') for line in previous.snapshot.get('lines',[]) if line.get('contract_service_id')}
-        if old & selected:
+        if old & selected and data.template != 'offer_final':
             raise HTTPException(409, 'Эта работа уже включена в готовый акт. Для исправления создайте новую версию этого акта')
     data.previous_act_references = [f"Акт от {a.snapshot.get('act_date') or a.created_at.date().isoformat()}" for a in ready if a.id not in replaced and a.id != data.supersedes_id]

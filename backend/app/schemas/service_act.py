@@ -28,7 +28,7 @@ class ActInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     contract_link_id: uuid.UUID
     supersedes_id: uuid.UUID | None = None
-    template: Literal["portfolio", "ielts", "profile", "stages", "final", "career", "applications", "offer", "admission"] = "stages"
+    template: Literal["portfolio", "ielts", "profile", "stages", "final", "career", "applications", "offer", "offer_final", "admission"] = "stages"
     student_name: str = Field(min_length=3, max_length=300)
     customer_name: str = Field(min_length=3, max_length=300)
     customer_id: str = Field(default="", max_length=30)
@@ -98,7 +98,7 @@ class ActInput(BaseModel):
             raise ValueError("Подтвердите исполнение всего договора для итогового акта")
 
     def filename(self):
-        labels = {"portfolio": "Портфолио", "ielts": "IELTS", "profile": "Оценка профиля", "stages": "оказанных услуг", "final": "Итоговый", "career": "Профориентация", "applications": "Подачи", "offer": "о получении оффера", "admission": "Поступление"}
+        labels = {"portfolio": "Портфолио", "ielts": "IELTS", "profile": "Оценка профиля", "stages": "оказанных услуг", "final": "Итоговый", "career": "Профориентация", "applications": "Подачи", "offer": "Получение оффера", "offer_final": "итоговый по факту получения оффера", "admission": "Поступление"}
         name = f"{self.student_name} - Акт {labels[self.template]} - {self.act_date.isoformat()}.pdf"
         return re.sub(r'[\x00-\x1f\x7f/\\:*?"<>|]', "_", name)
 
